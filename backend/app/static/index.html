@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BriefReady: turn a vague client request into a clear brief</title>
+<meta name="description" content="Paste a client request. See what is confirmed, unclear and missing, with the client's own words quoted. Nothing is guessed.">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <a href="/" class="logo" aria-label="BriefReady home">Brief<span>Ready</span></a>
+  <nav><button class="link" id="howBtn" type="button">How it works</button><button class="link" id="privBtn" type="button">Privacy</button></nav>
+</header>
+
+<main>
+  <!-- PASTE VIEW -->
+  <section id="pasteView" aria-labelledby="pasteTitle">
+    <h1 id="pasteTitle">Paste your client's request</h1>
+    <p class="sub">See what's <b>confirmed</b>, what's <b>unclear</b> and what's <b>missing</b>, with the client's own words quoted. We never fill in gaps.</p>
+    <form id="form">
+      <label for="req" class="sr-only">Client request</label>
+      <textarea id="req" rows="9" maxlength="5000" placeholder='e.g. "Hi, I need a website for my bakery. Something modern, nothing too fancy. I want customers to be able to order. Need it soon."' required></textarea>
+      <div class="row">
+        <span id="count" class="muted" aria-live="polite">0 / 5000</span>
+      </div>
+      <div class="row controls">
+        <label class="select">Project type
+          <select id="ptype"><option value="">Auto-detect</option></select>
+        </label>
+        <button type="submit" id="go" class="primary">Review request →</button>
+      </div>
+      <p id="err" class="error" role="alert" hidden></p>
+    </form>
+    <div class="examples">
+      <span class="muted">Try an example:</span>
+      <div id="exampleBtns"></div>
+    </div>
+    <p class="privacy">🔒 Phone numbers, emails and links are masked before analysis. Nothing is stored. You review and edit everything before sending.</p>
+  </section>
+
+  <!-- LOADING -->
+  <section id="loading" hidden aria-live="polite">
+    <div class="spinner" aria-hidden="true"></div>
+    <p id="loadMsg">Reading the request…</p>
+  </section>
+
+  <!-- REVIEW VIEW -->
+  <section id="reviewView" hidden>
+    <div class="reviewHead">
+      <button type="button" id="back" class="ghost">← New request</button>
+      <div id="summary" class="summary" aria-live="polite"></div>
+    </div>
+    <div id="notice" class="notice" role="status" hidden></div>
+    <div class="grid">
+      <aside class="panel original" aria-labelledby="origTitle">
+        <h2 id="origTitle">Original request</h2>
+        <p id="redactNote" class="muted small" hidden></p>
+        <div id="orig" class="origText"></div>
+        <div class="legend" aria-label="Key">
+          <p><span class="sw c"></span>✔ Confirmed: quoted from the client</p>
+          <p><span class="sw u"></span>? Unclear: vague wording</p>
+          <p>✖ Missing items have no quote (listed on the right)</p>
+          <p class="muted small">Click an item on the right to highlight its source here.</p>
+        </div>
+      </aside>
+      <div class="panel results">
+        <div class="tabs" role="tablist">
+          <button role="tab" id="tab-review" aria-controls="pane-review" aria-selected="true">1 · Review</button>
+          <button role="tab" id="tab-brief" aria-controls="pane-brief" aria-selected="false">2 · Brief</button>
+          <button role="tab" id="tab-questions" aria-controls="pane-questions" aria-selected="false">3 · Client questions</button>
+        </div>
+        <div id="pane-review" role="tabpanel" aria-labelledby="tab-review"></div>
+        <div id="pane-brief" role="tabpanel" aria-labelledby="tab-brief" hidden></div>
+        <div id="pane-questions" role="tabpanel" aria-labelledby="tab-questions" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INFO DIALOGS -->
+  <dialog id="howDlg"><h2>How it works</h2>
+    <ol><li>You paste one client request (English, Tamil, Hindi, Tanglish or Hinglish).</li>
+    <li>Personal details are masked. Our rules flag vague words like "modern", "soon" or "ASAP".</li>
+    <li>An AI model (Sarvam-105B) proposes requirements, each with the client's exact words.</li>
+    <li><b>Our verifier checks every quote against your text.</b> If the quote isn't really there, the item is thrown out. Vague items become <i>Unclear</i>. Decisions never mentioned become <i>Missing</i>.</li>
+    <li>The brief uses only Confirmed items; everything else says "To be confirmed".</li></ol>
+    <button class="primary" data-close>Got it</button></dialog>
+  <dialog id="privDlg"><h2>Privacy</h2>
+    <p>Phone numbers, emails and links are replaced with placeholders like [PHONE_1] <b>before</b> anything is sent to the AI service. We don't store requests, we have no accounts or database, and we don't log request text. Nothing is ever sent to your client: you copy what you choose.</p>
+    <button class="primary" data-close>Close</button></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</main>
+<footer class="foot muted small">BriefReady · Team Zero Downtime · AI proposes, code decides.</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

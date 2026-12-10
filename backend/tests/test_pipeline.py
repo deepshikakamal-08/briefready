@@ -1,0 +1,111 @@
+"""Core behaviour tests. They use a fake LLM, so no API key or network is needed."""
+from app.llm import LLMError, parse_model_json
+from app.pipeline import InputError, review
+from app.redact import redact
+from app.rules import find_vague_terms
+from app.verifier import locate_quote
+
+BAKERY = ("Hi, I need a website for my bakery. Something modern, nothing too fancy. "
+          "I want customers to be able to order. Need it soon.")
+
+
+def fake_llm(items, ptype="website"):
+    return lambda _text: ({"project_type": ptype, "items": items}, "fake")
+
+
+def test_hallucinated_item_is_rejected():
+    items = [
+        {"field": "pages", "value": "Website for a bakery", "status": "confirmed", "quote": "website for my bakery"},
+        {"field": "deadline", "value": "2-3 week timeline", "status": "confirmed", "quote": "within 3 weeks"},
+    ]
+    r = review(BAKERY, llm=fake_llm(items))
+    assert r["stats"]["rejected"] == 1
+    assert r["rejected"][0]["quote"] == "within 3 weeks"
+    assert all("3 week" not in s["value"] for s in r["brief"]["sections"])
+
+
+def test_vague_quote_forced_unclear_and_deadline_stays_tbc():
+    items = [{"field": "deadline", "value": "Needed soon", "status": "confirmed", "quote": "Need it soon"}]
+    r = review(BAKERY, llm=fake_llm(items))
+    deadline = [it for it in r["items"] if it["field"] == "deadline"][0]
+    assert deadline["status"] == "unclear"
+    sec = [s for s in r["brief"]["sections"] if s["field"] == "deadline"][0]
+    assert sec["value"] == "To be confirmed"
+
+
+def test_uncovered_vague_terms_become_unclear():
+    r = review(BAKERY, llm=fake_llm([]))
+    terms = {t.lower() for it in r["items"] for t in it["vague_terms"]}
+    assert "soon" in terms and "nothing too fancy" in terms
+
+
+def test_missing_fields_computed_by_code():
+    items = [{"field": "features", "value": "Customers can order", "status": "confirmed", "quote": "customers to be able to order"}]
+    r = review(BAKERY, llm=fake_llm(items))
+    missing = {m["field"] for m in r["missing"]}
+    assert {"pages", "budget", "content", "hosting", "revisions", "done"} <= missing
+    assert "features" not in missing
+
+
+def test_added_numbers_downgrade_to_unclear():
+    text = "Need a logo for my cafe. Budget around 10k. Deliver by Friday."
+    items = [{"field": "budget", "value": "Budget of Rs 10,000", "status": "confirmed", "quote": "Budget around 10k"}]
+    r = review(text, llm=fake_llm(items, "design"))
+    b = [it for it in r["items"] if it["field"] == "budget"][0]
+    assert b["status"] == "unclear"
+
+
+def test_confirmed_item_appears_in_brief_with_source():
+    text = "We need a 5 page website for our clinic by 20 January."
+    items = [{"field": "pages", "value": "5 pages", "status": "confirmed", "quote": "5 page website"},
+             {"field": "deadline", "value": "By 20 January", "status": "confirmed", "quote": "by 20 January"}]
+    r = review(text, llm=fake_llm(items))
+    pages = [s for s in r["brief"]["sections"] if s["field"] == "pages"][0]
+    assert pages["status"] == "confirmed" and pages["source"] == ["5 page website"]
+    assert any(c["text"] == "5 pages" for c in r["brief"]["checklist"])
+
+
+def test_rule_only_fallback_when_ai_fails():
+    def broken(_t):
+        raise LLMError("down", status=503)
+    r = review("Need a 3 page website by Friday, keep it simple.", llm=broken)
+    assert r["mode"] == "rule_only" and r["notice"]
+    assert any(it["field"] == "deadline" and it["status"] == "confirmed" for it in r["items"])
+    assert r["questions"]
+
+
+def test_redaction_masks_contacts():
+    masked, counts = redact("Call me on +91 98765 43210 or mail ravi@shop.in, site www.shop.in")
+    assert "98765" not in masked and "ravi@" not in masked and "www.shop.in" not in masked
+    assert counts == {"EMAIL": 1, "LINK": 1, "PHONE": 1}
+
+
+def test_tamil_and_hindi_vague_terms():
+    terms = {v["term"] for v in find_vague_terms("simple ah website venum, seekiram. जल्दी चाहिए, சீக்கிரம்")}
+    assert {"simple ah", "seekiram", "जल्दी", "சீக்கிரம்"} <= terms
+
+
+def test_fuzzy_quote_tolerates_small_typos_but_not_inventions():
+    assert locate_quote(BAKERY, "customers to be able to ordr") is not None
+    assert locate_quote(BAKERY, "payments via Stripe") is None
+
+
+def test_questions_ranked_high_first_and_limited():
+    r = review(BAKERY, llm=fake_llm([]))
+    risks = [q["risk"] for q in r["questions"]]
+    assert risks == sorted(risks, reverse=True)
+    assert sum(q["included"] for q in r["questions"]) <= 7
+
+
+def test_input_guard():
+    for bad in ["", "hi", "x" * 6000]:
+        try:
+            review(bad, llm=fake_llm([]))
+            assert False, "should raise"
+        except InputError:
+            pass
+
+
+def test_parse_model_json_handles_fences():
+    msg = {"content": "```json\n{\"project_type\": \"website\", \"items\": []}\n```"}
+    assert parse_model_json(msg)["items"] == []

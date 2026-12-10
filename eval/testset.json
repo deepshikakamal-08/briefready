@@ -1,0 +1,11 @@
+{
+  "_note": "R1-R6 are the team-written requests from the Round 1 baseline experiment. Add anonymised real requests below. 'expected' must be filled by hand by the team: confirmed/unclear field ids, missing field ids, and vague terms. Leave it null until labelled; run_eval.py skips accuracy for unlabelled rows.",
+  "requests": [
+    {"id": "R1", "source": "team-written", "text": "Hi, I need a website for my bakery. Something modern, nothing too fancy. I want customers to be able to order. Need it soon.", "expected": null},
+    {"id": "R2", "source": "team-written", "text": "Looking for a logo for my new fitness brand. Make it bold and memorable. I'll know it when I see it.", "expected": null},
+    {"id": "R3", "source": "team-written", "text": "We want an app like Swiggy but for local tailors. Students should love it. Can you tell me how long it will take?", "expected": null},
+    {"id": "R4", "source": "team-written", "text": "Please handle our Instagram. We want more followers and sales. Post regularly and make it look professional.", "expected": null},
+    {"id": "R5", "source": "team-written", "text": "I have a lot of travel footage from my trip. Make a nice video out of it for YouTube. Add music and make it fun.", "expected": null},
+    {"id": "R6", "source": "team-written", "text": "Our sales data is in Excel. Can you make a dashboard so my manager can see what's going on? Keep it simple.", "expected": null}
+  ]
+}
