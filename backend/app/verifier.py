@@ -66,6 +66,18 @@ def _fuzzy_locate(t: str, q: str) -> tuple[int, int, int] | None:
     return None
 
 
+# A quote can only fill these fields if it actually talks about them.
+# Otherwise the item is kept, but filed under "other" so the field stays Missing.
+FIELD_EVIDENCE = {
+    "pages": re.compile(r"\d|\bpages?\b|\bhome\b|\babout\b|\bcontact\b|\bmenu\b|\bservices?\b|\bgallery\b|\bblog\b|\bshop\b|\bfaq\b|\bportfolio\b", re.I),
+    "budget": re.compile(r"\d|budget|rs\.?|₹|inr|lakh|\bk\b|cost|price|pay|cheap|afford|kammi|sasta", re.I),
+    "deadline": re.compile(r"\d|soon|asap|urgent|quick|fast|week|month|day|today|tomorrow|tonight|deadline|launch|before|by\s|monday|tuesday|wednesday|thursday|friday|saturday|sunday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|seekiram|jaldi|சீக்கிரம்|जल्दी", re.I),
+    "quantity": re.compile(r"\d|one|two|three|four|five|six|seven|eight|nine|ten|few|some|many|several|series|each|per", re.I),
+    "revisions": re.compile(r"revision|change|round|edit|correction|iteration", re.I),
+    "hosting": re.compile(r"host|domain|server|deploy|\.com|\.in", re.I),
+}
+
+
 def _numbers(s: str) -> set[str]:
     return {n.replace(",", "") for n in _NUM_RE.findall(s)}
 
@@ -95,9 +107,14 @@ def verify(text: str, ptype: str, raw_items: list[dict], vague: list[dict]) -> d
         start, end, score = loc
         if field not in allowed:
             field = "other"
+        notes_pre = []
+        ev = FIELD_EVIDENCE.get(field)
+        if ev and not ev.search(text[start:end]):
+            notes_pre.append(f"filed under Other: the quote doesn't mention {field}")
+            field = "other"
         if status not in ("confirmed", "unclear"):
             status = "unclear"
-        notes = []
+        notes = list(notes_pre)
         span_text = text[start:end]
         extra_nums = _numbers(value) - _numbers(span_text)
         extra_dates = _datewords(value) - _datewords(span_text)

@@ -154,3 +154,10 @@ def test_comparison_unavailable_without_ai():
     def broken(_m):
         raise LLMError("down")
     assert compare(BAKERY, llm=broken)["available"] is False
+
+
+def test_field_needs_evidence_in_quote():
+    items = [{"field": "pages", "value": "A website for a bakery", "status": "confirmed", "quote": "website for my bakery"}]
+    r = review(BAKERY, llm=fake_llm(items))
+    assert "pages" in {m["field"] for m in r["missing"]}  # pages count was never stated
+    assert any(it["field"] == "other" and it["status"] == "confirmed" for it in r["items"])
