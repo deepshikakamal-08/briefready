@@ -17,6 +17,32 @@
 
 ---
 
+## The three improvements (named in Round 1)
+
+| Improvement | Status in Round 2 | How to see it |
+|---|---|---|
+| **1. Risk-ranked client questions** | Done | Client questions tab: High / Medium / Low priority, deadline, scope and budget first |
+| **2. Never-break fallback** | Done | Sarvam → retry → Groq backup → rule-only mode with a clear notice (tested in `tests/test_pipeline.py`) |
+| **3. Indian-language input (Tamil / Hindi)** | Partly done | Vague-word rules for Tanglish, Hinglish, Tamil and Hindi script; Sarvam extracts from mixed-language text. Questions in the client's language are planned for Round 3 |
+
+## Progress against the Round 1 plan
+
+| Planned in Round 1 | Built in Round 2 |
+|---|---|
+| Paste one request; original shown beside the review | Done, with clickable highlighted quotes |
+| Confirmed / Unclear / Missing with cited phrases | Done |
+| Vague-word flagging | Done (English + Indian-language terms) |
+| Missing decisions from a required-fields checklist | Done for 8 project types |
+| Editable brief + deliverables checklist from Confirmed items only | Done, plus copy, Markdown download and print / PDF |
+| Prioritised client questions to copy | Done (WhatsApp and email formats) |
+| Masking, no storage, human oversight | Done |
+| Fallback chain | Done |
+| Evaluation on a labelled test set | Script ready (`eval/run_eval.py`); labelling in progress |
+
+**Added beyond the plan:** client-reply loop (paste the client's answers and the brief updates), prompt-injection guard, live "Plain AI vs BriefReady" comparison, field-evidence check (a quote only fills a field it actually mentions), landing page with a 60-second judge tour.
+
+**Changed from the plan, and why:** the frontend is plain HTML/CSS/JavaScript served by FastAPI instead of React on a separate host. One deployment, one link and no build step made it faster to make reliable. Hosting moved from Render to Vercel for faster first loads.
+
 ## What it does
 
 1. Paste one client request (WhatsApp or email; English, Tamil, Hindi, Tanglish or Hinglish).
@@ -50,7 +76,7 @@ Paste → Guard & mask → Rule layer (vague words, dates) → Project-type chec
 | API + site | `backend/app/main.py`, `backend/app/static/` | FastAPI serves `/api/review`, `/api/compare`, the landing page (`/`) and the app (`/app`) |
 
 ### Reliability: it never breaks
-Sarvam → retry → backup LLM (if configured) → **rule-only mode** (vague words, explicit dates and missing decisions, with a clear notice). Errors 402/429/503 and timeouts are all handled.
+Sarvam → retry → Groq backup (`openai/gpt-oss-120b`) → **rule-only mode** (vague words, explicit dates and missing decisions, with a clear notice). Errors 402/429/503 and timeouts are all handled.
 
 ### Main technical decisions
 - **Deterministic verifier over prompt engineering.** Our Round 1 baseline showed general chatbots add 0.5 to 10.8 unstated details per brief depending on the tool, and even a careful prompt still let 2 of 12 briefs state assumptions as facts. So we never trust the model's output directly: every shown item has a quote verified in code.
@@ -89,7 +115,7 @@ Alternative: Render, using `render.yaml` (New → Blueprint).
 
 ## APIs, models, libraries and services
 - **Sarvam AI API**, model `sarvam-105b`: requirement extraction (structured JSON output).
-- Optional backup: any OpenAI-compatible chat API (configured by env vars; disclose if used).
+- Backup model: Groq API, model `openai/gpt-oss-120b` (used only if Sarvam fails).
 - Python: FastAPI, Uvicorn, Pydantic, rapidfuzz, python-dotenv, pytest.
 - Frontend: plain HTML, CSS and JavaScript (no framework).
 - Hosting: Vercel (Render config also included).
@@ -121,4 +147,4 @@ Team **Zero Downtime**, SRM Institute of Science and Technology, Kattankulathur.
 | **V Jeevabharathi** | Baseline experiment: 24 chatbot runs, counting and analysis | Sarvam API integration and prompt testing, fallback-chain testing |
 | **S Kaviya** | Target users and setting, review of experiment counts | Frontend testing and UI review (review screen, brief editor, copy and export) |
 
-
+**How we worked:** the team built together on one laptop, taking turns at the keyboard. Significant parts of the code were drafted with an AI coding assistant (Claude) and then reviewed, tested, run and adapted by the team. Every member can walk through the full pipeline.
