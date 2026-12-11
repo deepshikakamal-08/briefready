@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BriefReady: turn a vague client request into a clear brief</title>
+<title>BriefReady app: review a client request</title>
 <meta name="description" content="Paste a client request. See what is confirmed, unclear and missing, with the client's own words quoted. Nothing is guessed.">
 <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
 <header class="top">
-  <a href="/" class="logo" aria-label="BriefReady home">Brief<span>Ready</span></a>
+  <a href="/" class="logo" aria-label="BriefReady home page">Brief<span>Ready</span></a>
   <nav><button class="link" id="howBtn" type="button">How it works</button><button class="link" id="privBtn" type="button">Privacy</button></nav>
 </header>
 
@@ -36,7 +36,16 @@
       <span class="muted">Try an example:</span>
       <div id="exampleBtns"></div>
     </div>
-    <p class="privacy">🔒 Phone numbers, emails and links are masked before analysis. Nothing is stored. You review and edit everything before sending.</p>
+    <div class="judge">
+      <h2>For judges: a 60-second tour</h2>
+      <ol>
+        <li><b>Bakery website</b> → Review. See what's Confirmed, Unclear and Missing, with every point quoted from the request.</li>
+        <li>Open <b>Client questions</b> → paste a reply like <i>"4 pages, launch by 15 January"</i> → <b>Update brief</b>. Watch "To be confirmed" turn green.</li>
+        <li><b>Tricky (injection)</b> → the request tries to order the AI around. It is flagged, and nothing unverified reaches the brief.</li>
+        <li><b>Tanglish</b> → vague words are caught in mixed Tamil-English too.</li>
+      </ol>
+    </div>
+    <p class="privacy">Phone numbers, emails and links are masked before analysis. Nothing is stored. You review and edit everything before sending.</p>
   </section>
 
   <!-- LOADING -->
@@ -52,15 +61,16 @@
       <div id="summary" class="summary" aria-live="polite"></div>
     </div>
     <div id="notice" class="notice" role="status" hidden></div>
+    <div id="injNotice" class="notice danger" role="alert" hidden></div>
     <div class="grid">
       <aside class="panel original" aria-labelledby="origTitle">
         <h2 id="origTitle">Original request</h2>
         <p id="redactNote" class="muted small" hidden></p>
         <div id="orig" class="origText"></div>
         <div class="legend" aria-label="Key">
-          <p><span class="sw c"></span>✔ Confirmed: quoted from the client</p>
-          <p><span class="sw u"></span>? Unclear: vague wording</p>
-          <p>✖ Missing items have no quote (listed on the right)</p>
+          <p><span class="sw c"></span>Confirmed: quoted from the client</p>
+          <p><span class="sw u"></span>Unclear: vague wording</p>
+          <p><span class="sw m"></span>Missing: not mentioned (listed on the right)</p>
           <p class="muted small">Click an item on the right to highlight its source here.</p>
         </div>
       </aside>
@@ -69,10 +79,12 @@
           <button role="tab" id="tab-review" aria-controls="pane-review" aria-selected="true">1 · Review</button>
           <button role="tab" id="tab-brief" aria-controls="pane-brief" aria-selected="false">2 · Brief</button>
           <button role="tab" id="tab-questions" aria-controls="pane-questions" aria-selected="false">3 · Client questions</button>
+          <button role="tab" id="tab-compare" aria-controls="pane-compare" aria-selected="false">4 · vs Plain AI</button>
         </div>
         <div id="pane-review" role="tabpanel" aria-labelledby="tab-review"></div>
         <div id="pane-brief" role="tabpanel" aria-labelledby="tab-brief" hidden></div>
         <div id="pane-questions" role="tabpanel" aria-labelledby="tab-questions" hidden></div>
+        <div id="pane-compare" role="tabpanel" aria-labelledby="tab-compare" hidden></div>
       </div>
     </div>
   </section>

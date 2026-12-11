@@ -6,11 +6,12 @@ from .checklists import TYPES, detect_type
 from .llm import LLMError, extract
 from .questions import build_questions
 from .redact import redact
-from .rules import find_explicit_dates, find_vague_terms
+from .rules import find_explicit_dates, find_injection, find_vague_terms
 from .verifier import verify
 
 MAX_CHARS = 5000
 MIN_CHARS = 10
+REPLY_SEPARATOR = "\n\n--- Client's reply ---\n"
 
 
 class InputError(ValueError):
@@ -23,14 +24,32 @@ def rule_only_items(text: str) -> list[dict]:
             for d in find_explicit_dates(text)]
 
 
+def _sentences_with(text: str, hits: list[dict]) -> list[tuple[int, int]]:
+    """Sentence spans (split on . ! ? newline) that contain an injection hit."""
+    spans, start = [], 0
+    for i, ch in enumerate(text):
+        if ch in ".!?\n":
+            spans.append((start, i + 1))
+            start = i + 1
+    spans.append((start, len(text)))
+    return [(a, b) for a, b in spans if any(h["start"] < b and h["end"] > a for h in hits)]
+
+
 def review(text: str, project_type: str | None = None,
-           llm: Callable[[str], tuple[dict, str]] = extract) -> dict:
+           llm: Callable[[str], tuple[dict, str]] = extract, reply: str | None = None) -> dict:
     if text is None or len(text.strip()) < MIN_CHARS:
         raise InputError("Please paste a client request (at least a few words).")
     if len(text) > MAX_CHARS:
         raise InputError(f"Please paste one request of at most {MAX_CHARS} characters.")
+    if reply is not None and reply.strip():
+        if len(reply) > MAX_CHARS:
+            raise InputError(f"Please paste a client reply of at most {MAX_CHARS} characters.")
+        full = text.strip() + REPLY_SEPARATOR + reply.strip()
+    else:
+        full = text.strip()
 
-    masked, redactions = redact(text.strip())
+    masked, redactions = redact(full)
+    injection = find_injection(masked)
     vague = find_vague_terms(masked)
     detected, score = detect_type(masked)
 
@@ -54,6 +73,12 @@ def review(text: str, project_type: str | None = None,
 
     checked = verify(masked, ptype, raw_items, vague)
     items = checked["items"]
+    # Anything quoted from a sentence that tries to instruct the AI is never trusted as Confirmed.
+    for sent_start, sent_end in _sentences_with(masked, injection):
+        for it in items:
+            if it["status"] == "confirmed" and it["start"] < sent_end and it["end"] > sent_start:
+                it["status"] = "unclear"
+                it["note"] = "; ".join(filter(None, [it.get("note"), "comes from text that tries to instruct the AI"]))
     return {
         "mode": mode,
         "provider": provider,
@@ -62,6 +87,11 @@ def review(text: str, project_type: str | None = None,
         "project_type_label": TYPES[ptype]["label"],
         "text": masked,
         "redactions": redactions,
+        "has_reply": REPLY_SEPARATOR in masked,
+        "injection": injection,
+        "injection_notice": ("This request contains text that tries to instruct the AI "
+                             f"(e.g. \"{injection[0]['text']}\"). It was treated as plain text: "
+                             "only requirements with verified quotes are shown.") if injection else None,
         "items": items,
         "missing": checked["missing"],
         "rejected": checked["rejected"],

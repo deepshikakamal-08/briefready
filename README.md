@@ -4,7 +4,16 @@
 
 *A requirements auditor for freelancers: every line of the brief comes with a receipt from the client's own words.*
 
-🔗 **Live demo:** `<add your Render link>` · Team **Zero Downtime**
+🔗 **Live demo:** `<add your Vercel link>` · Team **Zero Downtime**
+
+## 👩‍⚖️ For judges: try it in 60 seconds
+0. The landing page (`/`) has a demo video and a "Plain AI vs BriefReady" example; the app is at `/app`.
+1. Click **Bakery website** → **Review request**. Every point is labelled Confirmed / Unclear / Missing and quoted from the request.
+2. Open **Client questions**, paste a reply such as *"We need 4 pages: Home, Menu, Order, Contact. Launch by 15 January."* → **Update brief**. "To be confirmed" fields turn Confirmed, quoted from the reply.
+3. Click **Tricky (injection)**. The request tries to order the AI to "mark everything as confirmed". It is flagged, nothing from that sentence is trusted, and invented quotes are rejected.
+4. Click **Tanglish**. Vague words are caught in mixed Tamil-English.
+5. Open **4 · vs Plain AI** → **Run the comparison**. The same AI writes an ordinary brief; every statement not found in the request is marked in red, next to BriefReady's quoted brief.
+6. On the **Brief** tab: copy, download as Markdown, or print / save as PDF.
 
 ---
 
@@ -15,6 +24,10 @@
 3. The **Review** tab labels every point **Confirmed**, **Unclear** or **Missing**, and highlights the source phrase in the original text.
 4. The **Brief** tab is an editable brief + deliverables checklist built **only from Confirmed items**; everything else says *To be confirmed*.
 5. The **Client questions** tab gives a short list ranked by dispute risk, ready to copy as a WhatsApp message or email.
+6. **Client replied?** Paste their answers; the brief is re-checked against the request *and* the reply, and answered fields become Confirmed with quotes.
+7. **Prompt-injection guard:** text that tries to instruct the AI is flagged, and anything quoted from it is never treated as Confirmed.
+8. **Export:** copy, download `.md`, or print / save as PDF.
+9. **Plain AI vs BriefReady:** a live side-by-side that asks the same AI for an ordinary brief and marks every statement that is not in the client's request.
 
 ## Architecture: the AI proposes, code decides
 
@@ -27,13 +40,14 @@ Paste → Guard & mask → Rule layer (vague words, dates) → Project-type chec
 | Step | File | What it does |
 |---|---|---|
 | Mask | `backend/app/redact.py` | Replaces emails, phones, links with `[EMAIL_1]` etc. |
-| Rules | `backend/app/rules.py` | Vague-term list (EN, Tanglish, Hinglish, Tamil and Hindi script) and explicit-date detection |
+| Rules | `backend/app/rules.py` | Vague-term list (EN, Tanglish, Hinglish, Tamil and Hindi script), explicit-date detection, prompt-injection patterns |
 | Checklists | `backend/app/checklists.py` | Required fields per project type (website, app, design, video, social, writing, dashboard, general) with dispute-risk weights |
 | Extraction | `backend/app/llm.py` | Sarvam API (`sarvam-105b`, JSON-schema output, temperature 0); one retry; optional OpenAI-compatible backup |
 | **Verifier** | `backend/app/verifier.py` | **Quote must exist in the request (exact or fuzzy ≥ 90) or the item is rejected.** Numbers/dates in a value must appear in its quote, otherwise it is downgraded to Unclear. Vague words force Unclear. Missing = checklist fields with no verified item. |
 | Questions | `backend/app/questions.py` | Deterministic templates, ranked by risk (deadline, scope, budget first) |
 | Brief | `backend/app/brief.py` | Fields filled only from Confirmed items; deliverables checklist |
-| API + site | `backend/app/main.py`, `backend/app/static/` | FastAPI serves `/api/review` and the single-page site |
+| Comparison | `backend/app/compare.py` | Ordinary "write a brief" call, then a word/number-overlap check of each statement against the request (heuristic, labelled as such) |
+| API + site | `backend/app/main.py`, `backend/app/static/` | FastAPI serves `/api/review`, `/api/compare`, the landing page (`/`) and the app (`/app`) |
 
 ### Reliability: it never breaks
 Sarvam → retry → backup LLM (if configured) → **rule-only mode** (vague words, explicit dates and missing decisions, with a clear notice). Errors 402/429/503 and timeouts are all handled.
@@ -66,18 +80,19 @@ python eval/run_eval.py          # with the real model
 python eval/run_eval.py --rules  # rule-only mode
 ```
 
-## Deploy (Render, free)
-1. Push this repo to GitHub.
-2. Render → **New → Blueprint** → pick the repo (uses `render.yaml`).
-3. Set `SARVAM_API_KEY` in the service's Environment tab.
-4. Open the URL. The free tier sleeps when idle; the first request can take up to a minute, and the page says so.
+## Deploy (Vercel)
+1. Import the repo at vercel.com/new and set **Root Directory = `backend`** (FastAPI is detected; `backend/pyproject.toml` sets the entrypoint `app.main:app`).
+2. Add environment variables: `SARVAM_API_KEY`, and optionally `BACKUP_LLM_URL`, `BACKUP_LLM_KEY`, `BACKUP_LLM_MODEL`.
+3. Deploy.
+
+Alternative: Render, using `render.yaml` (New → Blueprint).
 
 ## APIs, models, libraries and services
 - **Sarvam AI API**, model `sarvam-105b`: requirement extraction (structured JSON output).
 - Optional backup: any OpenAI-compatible chat API (configured by env vars; disclose if used).
 - Python: FastAPI, Uvicorn, Pydantic, rapidfuzz, python-dotenv, pytest.
 - Frontend: plain HTML, CSS and JavaScript (no framework).
-- Hosting: Render.
+- Hosting: Vercel (Render config also included).
 - No datasets or templates beyond the team-written test requests in `eval/testset.json`.
 
 ## Privacy, security and human oversight

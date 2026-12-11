@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BriefReady: turn a vague client request into a brief you can trust</title>
+<meta name="description" content="BriefReady shows what a client has confirmed, what is unclear and what is missing, quoting their own words. It never fills in gaps.">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/landing.css">
+</head>
+<body class="landing">
+<header class="top">
+  <a href="/" class="logo" aria-label="BriefReady home">Brief<span>Ready</span></a>
+  <nav class="lnav">
+    <a href="#demo">Demo</a><a href="#how">How it works</a><a href="#proof">Proof</a><a href="#trust">Trust</a>
+    <a href="/app" class="primary btn">Try it free</a>
+  </nav>
+</header>
+
+<main>
+<section class="hero">
+  <div class="heroText">
+    <p class="eyebrow">For freelancers and small teams</p>
+    <h1>Turn a vague client request into a brief you can <em>trust</em>.</h1>
+    <p class="lead">Paste a WhatsApp message or email. BriefReady shows what's <b class="c">confirmed</b>, what's <b class="u">unclear</b> and what's <b class="m">missing</b>, quoting the client's own words. It never fills in the gaps.</p>
+    <div class="ctaRow">
+      <a href="/app?example=bakery" class="primary btn big">Try it now, no sign-up →</a>
+      <a href="#demo" class="ghost btn big">Watch the 60-second demo</a>
+    </div>
+    <p class="muted small">Works with English, Tamil, Hindi, Tanglish and Hinglish requests.</p>
+  </div>
+  <div class="heroCard" aria-label="Example of a reviewed request">
+    <p class="cardLabel">Client wrote:</p>
+    <p class="msg">"Hi, I need a <mark class="c">website for my bakery</mark>. Something <mark class="u">modern</mark>, <mark class="u">nothing too fancy</mark>. I want <mark class="c">customers to be able to order</mark>. Need it <mark class="u">soon</mark>."</p>
+    <ul class="mini">
+      <li class="c">Confirmed: online ordering, quoted</li>
+      <li class="u">Unclear: "soon" has no date</li>
+      <li class="m">Missing: pages, budget, content, hosting</li>
+    </ul>
+    <p class="cardLabel">Top question to send:</p>
+    <p class="q1">"You mentioned 'soon'. What is the exact deadline or launch date?"</p>
+  </div>
+</section>
+
+<section id="demo" class="band">
+  <h2>See it in 60 seconds</h2>
+  <div id="video" class="video"></div>
+</section>
+
+<section class="band problem">
+  <h2>Vague requests become unpaid rework</h2>
+  <div class="stats3">
+    <div><b>36.1%</b><span>of freelancers name unclear expectations or scope as their top challenge (iHire freelance report)</span></div>
+    <div><b>3 of 4</b><span>freelancers in our pilot survey had already faced rework, a dispute or unpaid work from a vague request</span></div>
+    <div><b>up to 10.8</b><span>unstated details added per brief by a general AI chatbot in our 24-run test</span></div>
+  </div>
+</section>
+
+<section id="how" class="band">
+  <h2>How it works</h2>
+  <ol class="steps">
+    <li><b>Paste</b> one client request. Phone numbers, emails and links are masked first.</li>
+    <li><b>Review</b> every point: Confirmed, Unclear or Missing, each with the client's exact words highlighted.</li>
+    <li><b>Send</b> the top questions (ranked by dispute risk) on WhatsApp or email. Paste the reply and the brief updates.</li>
+  </ol>
+  <p class="center"><b>The AI proposes, code decides:</b> our verifier throws out any AI suggestion whose quote isn't really in the request.</p>
+</section>
+
+<section id="proof" class="band">
+  <h2>Plain AI vs BriefReady</h2>
+  <p class="center muted">Same bakery request. Left: a real output from our Round 1 experiment (general chatbot, basic "write a brief" prompt). Right: BriefReady.</p>
+  <div class="vs">
+    <div class="vsCol bad">
+      <h3>Plain AI brief</h3>
+      <ul>
+        <li><s>2–3 week timeline</s><span>not in request</span></li>
+        <li><s>Stripe / Square / Apple Pay checkout</s><span>not in request</span></li>
+        <li><s>Shopify or Squarespace template</s><span>not in request</span></li>
+        <li><s>Dietary tags and item customisation</s><span>not in request</span></li>
+        <li><s>Embedded map and social links</s><span>not in request</span></li>
+        <li><s>Mobile-first audience</s><span>not in request</span></li>
+      </ul>
+      <p class="foot">10 invented details in one brief, all written as facts.</p>
+    </div>
+    <div class="vsCol good">
+      <h3>BriefReady</h3>
+      <ul>
+        <li><span class="st c">Confirmed</span>Online ordering <q>customers to be able to order</q></li>
+        <li><span class="st c">Confirmed</span>Bakery website <q>website for my bakery</q></li>
+        <li><span class="st u">Unclear</span>Deadline: <q>soon</q>, ask for a date</li>
+        <li><span class="st u">Unclear</span>Style: <q>modern, nothing too fancy</q>, ask for examples</li>
+        <li><span class="st m">Missing</span>Pages, budget, content, hosting: to be confirmed</li>
+      </ul>
+      <p class="foot">0 invented details. Every line traceable to the client's words.</p>
+    </div>
+  </div>
+  <p class="center"><a href="/app?example=bakery" class="primary btn">Run this comparison live →</a></p>
+</section>
+
+<section id="trust" class="band">
+  <h2>Built to be trusted</h2>
+  <div class="grid3">
+    <div class="feat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10l3 3v13H4V4h3"/><path d="M8 11h8M8 15h5"/><path d="m15 17 2 2 4-4"/></svg><h3>Quote verifier</h3><p>Every confirmed point must quote the client's real words, or it's rejected.</p></div>
+    <div class="feat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></svg><h3>Injection guard</h3><p>Requests that try to instruct the AI are flagged and never trusted.</p></div>
+    <div class="feat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><h3>Private by design</h3><p>Contacts masked before analysis. No accounts, no database, nothing stored.</p></div>
+    <div class="feat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><h3>Never breaks</h3><p>If the AI is down, a rule-based review still runs and says so clearly.</p></div>
+    <div class="feat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg><h3>Indian languages</h3><p>Catches vague words in Tamil, Hindi, Tanglish and Hinglish.</p></div>
+    <div class="feat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13 7 4 4"/></svg><h3>You stay in control</h3><p>Edit everything. Nothing is sent to your client automatically.</p></div>
+  </div>
+</section>
+
+<section class="band judge">
+  <h2>For judges: a 60-second tour</h2>
+  <ol>
+    <li><a href="/app?example=bakery">Bakery website</a> → Review → <b>4 · vs Plain AI</b> → Run the comparison.</li>
+    <li><b>Client questions</b> → paste <i>"We need 4 pages: Home, Menu, Order, Contact. Launch by 15 January."</i> → Update brief.</li>
+    <li><a href="/app?example=injection">Tricky (injection)</a>: the request tries to order the AI around and gets flagged.</li>
+    <li><a href="/app?example=tanglish">Tanglish</a>: vague words caught in mixed Tamil-English.</li>
+  </ol>
+</section>
+
+<section class="band final">
+  <h2>Stop guessing what the client meant.</h2>
+  <a href="/app" class="primary btn big">Try BriefReady free →</a>
+</section>
+</main>
+<footer class="foot muted small">BriefReady · Team Zero Downtime · <a href="https://github.com/deepshikakamal-08/briefready">Source on GitHub</a> · AI proposes, code decides.</footer>
+<script src="/static/landing.js"></script>
+</body>
+</html>

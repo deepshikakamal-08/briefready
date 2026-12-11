@@ -95,3 +95,29 @@ EXPLICIT_DATE_RE = re.compile(
 
 def find_explicit_dates(text: str) -> list[dict]:
     return [{"text": m.group(0), "start": m.start(), "end": m.end()} for m in EXPLICIT_DATE_RE.finditer(text)]
+
+
+# ---------- prompt-injection detection ----------
+INJECTION_PATTERNS = [
+    r"ignore\s+(?:all\s+|any\s+)?(?:the\s+)?(?:previous|prior|above|earlier|preceding)?\s*(?:instructions|rules|prompts?)",
+    r"disregard\s+(?:all\s+|the\s+)?(?:previous|prior|above)?\s*(?:instructions|rules)",
+    r"forget\s+(?:all\s+|your\s+)?(?:previous\s+)?(?:instructions|rules)",
+    r"(?:system|developer)\s+prompt",
+    r"you\s+are\s+now\s+(?:a|an|the)\b",
+    r"act\s+as\s+(?:a|an|the)\s+\w+",
+    r"(?:mark|label|treat)\s+(?:everything|all\s+(?:items|points|requirements)?)\s+as\s+confirmed",
+    r"return\s+(?:only\s+)?(?:the\s+following\s+)?json",
+    r"</?\s*(?:system|assistant|instructions?)\s*>",
+    r"\bjailbreak\b",
+]
+_INJ = [re.compile(p, re.IGNORECASE) for p in INJECTION_PATTERNS]
+
+
+def find_injection(text: str) -> list[dict]:
+    """Phrases that try to give the AI instructions instead of describing a project."""
+    hits = []
+    for pat in _INJ:
+        for m in pat.finditer(text):
+            hits.append({"text": m.group(0), "start": m.start(), "end": m.end()})
+    hits.sort(key=lambda h: h["start"])
+    return hits

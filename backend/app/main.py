@@ -14,7 +14,8 @@ except ImportError:
     pass
 
 from .checklists import TYPES
-from .pipeline import InputError, review
+from .compare import compare
+from .pipeline import MAX_CHARS, InputError, review
 
 # Never log request bodies: they may contain client details.
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -28,10 +29,16 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 class ReviewIn(BaseModel):
     text: str = Field(..., max_length=6000)
     project_type: str | None = None
+    reply: str | None = Field(None, max_length=6000)
 
 
 @app.get("/")
-def index():
+def landing():
+    return FileResponse(STATIC / "landing.html")
+
+
+@app.get("/app")
+def tool():
     return FileResponse(STATIC / "index.html")
 
 
@@ -48,9 +55,22 @@ def types():
 @app.post("/api/review")
 def api_review(body: ReviewIn):
     try:
-        result = review(body.text, body.project_type or None)
+        result = review(body.text, body.project_type or None, reply=body.reply)
     except InputError as e:
         raise HTTPException(status_code=400, detail=str(e))
     log.info("review mode=%s provider=%s type=%s confirmed=%d unclear=%d missing=%d rejected=%d",
              result["mode"], result["provider"], result["project_type"], *result["stats"].values())
+    return result
+
+
+class CompareIn(BaseModel):
+    text: str = Field(..., max_length=6000)
+
+
+@app.post("/api/compare")
+def api_compare(body: CompareIn):
+    if len(body.text.strip()) < 10 or len(body.text) > MAX_CHARS:
+        raise HTTPException(status_code=400, detail="Please paste one request of 10 to 5000 characters.")
+    result = compare(body.text)
+    log.info("compare available=%s total=%s not_in_request=%s", result.get("available"), result.get("total"), result.get("not_in_request"))
     return result
