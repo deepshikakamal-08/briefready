@@ -4,11 +4,11 @@
 
 *A requirements auditor for freelancers: every line of the brief comes with a receipt from the client's own words.*
 
-🔗 **Live demo:** `<add your Vercel link>` · Team **Zero Downtime**
+**Live demo:** https://briefready-rose.vercel.app · Team **Zero Downtime**
 
-## 👩‍⚖️ For judges: try it in 60 seconds
+## For judges: a 60-second tour
 0. The landing page (`/`) has a demo video and a "Plain AI vs BriefReady" example; the app is at `/app`.
-1. Click **Bakery website** → **Review request**. Every point is labelled Confirmed / Unclear / Missing and quoted from the request.
+1. Open https://briefready-rose.vercel.app/app?example=bakery (or click **Bakery website**) → **Review request**. Every point is labelled Confirmed / Unclear / Missing and quoted from the request.
 2. Open **Client questions**, paste a reply such as *"We need 4 pages: Home, Menu, Order, Contact. Launch by 15 January."* → **Update brief**. "To be confirmed" fields turn Confirmed, quoted from the reply.
 3. Click **Tricky (injection)**. The request tries to order the AI to "mark everything as confirmed". It is flagged, nothing from that sentence is trusted, and invented quotes are rejected.
 4. Click **Tanglish**. Vague words are caught in mixed Tamil-English.
@@ -111,9 +111,14 @@ Alternative: Render, using `render.yaml` (New → Blueprint).
 Significant parts of the code were drafted with an AI coding assistant (Claude) during the build window and reviewed, tested and adapted by the team.
 
 ## Team contributions
-| Member | Contribution |
-|---|---|
-| Deepshika K (lead) | _fill in_ |
-| Lacsita K A | _fill in_ |
-| V Jeevabharathi | _fill in_ |
-| S Kaviya | _fill in_ |
+
+Team **Zero Downtime**, SRM Institute of Science and Technology, Kattankulathur.
+
+| Member | Round 1: The Plan | Round 2: The Build |
+|---|---|---|
+| **Deepshika K** (team lead) | Solution design, technical plan, pipeline diagram and wireframes, responsible-design section, final plan document | Architecture, quote verifier and FastAPI backend integration, landing page, GitHub and Vercel deployment, team coordination |
+| **Lacsita K A** | Survey design, distribution and analysis (problem evidence) | Hand-labelled test set and evaluation, user testing with freelancers (in progress), documentation |
+| **V Jeevabharathi** | Baseline experiment: 24 chatbot runs, counting and analysis | Sarvam API integration and prompt testing, fallback-chain testing |
+| **S Kaviya** | Target users and setting, review of experiment counts | Frontend testing and UI review (review screen, brief editor, copy and export) |
+
+
