@@ -43,6 +43,23 @@
 
 **Changed from the plan, and why:** the frontend is plain HTML/CSS/JavaScript served by FastAPI instead of React on a separate host. One deployment, one link and no build step made it faster to make reliable. Hosting moved from Render to Vercel for faster first loads.
 
+## User testing (Round 2)
+
+We shared the live link with 3 testers from our network and asked them to try it with a real client message, then answer three questions. Replies are quoted as written; testers are anonymised.
+
+| Tester | Did it catch what was missing or unclear? | Would you send the suggested questions? | What would you change? |
+|---|---|---|---|
+| T1 | "It was precise and described me what's missing in the message." | "Yeah I would prefer sending the questions which it sent me." | "Some information which it suggests may be inaccurate so work on it." |
+| T2 | "Yeah it's good." First asked where it would be used; understood once the paste-a-client-message workflow was explained. | "Will use it." | No specific change; the use case needed explaining. |
+| T3 | "The idea of separating confirmed information from unclear and missing details is helpful." | "The provided questions are relevant and properly ordered based on the need. This could save time and avoid unnecessary back and forth communication." | No change suggested. |
+
+**What we learned and what we did**
+- **Accuracy (T1):** in our own testing on 11 Dec we also saw the AI mark clear statements as Unclear and file items under the wrong field. We tightened the extraction instructions and added a field-evidence check (a quote can only fill a field it actually mentions). T1 tested after these fixes and still saw some inaccurate suggestions, so accuracy is our top Round 3 item: a hand-labelled evaluation set and measured label accuracy.
+- **Clarity of use (T2):** the use case is not obvious at first glance. For Round 3 we will add a short "When to use it" section with example situations to the landing page.
+- **Questions (T1, T3):** both would send the suggested questions to clients, which supports the risk-ranked questions improvement.
+
+Limitations: 3 testers, recruited from our own network; feedback was informal (WhatsApp).
+
 ## What it does
 
 1. Paste one client request (WhatsApp or email; English, Tamil, Hindi, Tanglish or Hinglish).
@@ -143,7 +160,8 @@ Team **Zero Downtime**, SRM Institute of Science and Technology, Kattankulathur.
 | Member | Round 1: The Plan | Round 2: The Build |
 |---|---|---|
 | **Deepshika K** (team lead) | Solution design, technical plan, pipeline diagram and wireframes, responsible-design section, final plan document | Architecture, quote verifier and FastAPI backend integration, landing page, GitHub and Vercel deployment, team coordination |
-| **Lacsita K A** | Survey design, distribution and analysis (problem evidence) | Hand-labelled test set and evaluation, user testing with freelancers (in progress), documentation |
+| **Lacsita K A** | Survey design, distribution and analysis (problem evidence) | User testing (collecting tester feedback), test set and evaluation, documentation |
 | **V Jeevabharathi** | Baseline experiment: 24 chatbot runs, counting and analysis | Sarvam API integration and prompt testing, fallback-chain testing |
 | **S Kaviya** | Target users and setting, review of experiment counts | Frontend testing and UI review (review screen, brief editor, copy and export) |
 
+**How we worked:** the team built together on one laptop, taking turns at the keyboard. Significant parts of the code were drafted with an AI coding assistant (Claude) and then reviewed, tested, run and adapted by the team. Every member can walk through the full pipeline.
