@@ -6,13 +6,13 @@ Hindi script terms are included.
 """
 import re
 
-# term -> category  (time | budget | style | scope | quality)
+# term -> category  (time | budget | style | scope | goal | quality)
 VAGUE_TERMS = {
     # time
     "asap": "time", "as soon as possible": "time", "soon": "time", "quickly": "time",
     "quick": "time", "fast": "time", "urgent": "time", "urgently": "time",
     "immediately": "time", "at the earliest": "time", "pretty quick": "time",
-    "how long": "time", "next month": "time", "next week": "time",
+    "next month": "time", "next week": "time",
     # budget
     "cheap": "budget", "affordable": "budget", "low budget": "budget",
     "reasonable": "budget", "budget isn't huge": "budget", "not a big budget": "budget",
@@ -28,15 +28,15 @@ VAGUE_TERMS = {
     # scope
     "something like": "scope", "like swiggy": "scope", "like amazon": "scope",
     "etc": "scope", "and so on": "scope", "a lot of": "scope", "some": "scope",
-    "a few": "scope", "regularly": "scope", "more followers": "scope",
-    "more sales": "scope", "what's going on": "scope", "handle": "scope",
+    "a few": "scope", "regularly": "scope", "more followers": "goal",
+    "more sales": "goal", "what's going on": "scope", "handle": "scope",
     "manage": "scope", "basic": "scope", "everything": "scope",
     # quality
     "high quality": "quality", "good": "quality", "best": "quality",
     "students should love it": "quality",
     # Tanglish / Tamil (romanised)
     "simple ah": "style", "fast ah": "time", "seekiram": "time", "sikiram": "time",
-    "konjam kammi": "budget", "konjam": "budget", "kammi": "budget", "nalla": "quality", "super ah": "quality",
+    "konjam kammi": "budget", "kammi": "budget", "nalla": "quality", "super ah": "quality",
     "mass ah": "style", "neat ah": "style",
     # Hinglish
     "jaldi": "time", "jaldi se": "time", "accha sa": "style", "acha sa": "style",
@@ -46,14 +46,24 @@ VAGUE_TERMS = {
 # Native-script terms (matched as plain substrings, no word boundaries)
 NATIVE_TERMS = {
     "சீக்கிரம்": "time", "உடனே": "time", "சிம்பிள்": "style", "நல்லா": "quality",
-    "அழகா": "style", "கொஞ்சம்": "budget", "கம்மி": "budget",
+    "அழகா": "style", "கம்மி": "budget",
     "जल्दी": "time", "तुरंत": "time", "अच्छा": "quality", "सिंपल": "style",
     "थोड़ा": "budget", "सस्ता": "budget", "बढ़िया": "quality",
 }
 
+# Context rules: some terms are only vague when NOT followed by something specific.
+_FULL_WEEKDAYS = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
+_A_NUMBER = r"(?!\.?\s*(?:rs\.?|inr|usd|₹|\$)?\s*\d)"             # "around Rs 25,000" is a stated amount
+_A_DAY = rf"(?!\s+(?:on\s+)?(?:the\s+)?(?:\d{{1,2}}(?:st|nd|rd|th)?\b|{_FULL_WEEKDAYS}))"  # "next month 10th" is a date
+NOT_FOLLOWED_BY = {
+    "around": _A_NUMBER, "approx": _A_NUMBER, "approximately": _A_NUMBER,
+    "next week": _A_DAY, "next month": _A_DAY,
+}
+
 _ascii_patterns = sorted(VAGUE_TERMS.items(), key=lambda kv: -len(kv[0]))
 _COMPILED = [
-    (term, cat, re.compile(r"(?<![\w])" + re.escape(term).replace(r"\ ", r"\s+") + r"(?![\w])", re.IGNORECASE))
+    (term, cat, re.compile(r"(?<![\w])" + re.escape(term).replace(r"\ ", r"\s+") + r"(?![\w])"
+                           + NOT_FOLLOWED_BY.get(term, ""), re.IGNORECASE))
     for term, cat in _ascii_patterns
 ]
 
@@ -78,11 +88,15 @@ def find_vague_terms(text: str) -> list[dict]:
     return sorted(chosen, key=lambda h: h["start"])
 
 
-_WEEKDAYS = r"(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)"
+_WEEKDAYS = _FULL_WEEKDAYS
+# Short names ("sun", "sat", "mon") are ordinary words too ("sun care"), so they need "by", "on", ... before them.
+_SHORT_WEEKDAYS = r"(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)"
 _MONTHS = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
 EXPLICIT_DATE_RE = re.compile(
-    r"(?:\b(?:by|before|on|till|until|within|in)\s+)?(?:"
-    rf"(?:next\s+|this\s+)?{_WEEKDAYS}\b"
+    rf"\b(?:by|before|on|till|until)\s+(?:next\s+|this\s+)?{_SHORT_WEEKDAYS}\b"
+    r"|(?:\b(?:by|before|on|till|until|within|in)\s+)?(?:"
+    rf"next\s+(?:week|month)\s+(?:on\s+)?(?:the\s+)?(?:\d{{1,2}}(?:st|nd|rd|th)?|{_WEEKDAYS})\b"
+    rf"|(?:next\s+|this\s+)?{_WEEKDAYS}\b"
     rf"|\d{{1,2}}(?:st|nd|rd|th)?\s+{_MONTHS}\b"
     rf"|{_MONTHS}\s+\d{{1,2}}(?:st|nd|rd|th)?\b"
     r"|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b"

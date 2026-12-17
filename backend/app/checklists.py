@@ -106,6 +106,7 @@ CATEGORY_FIELD = {
     "style": ["design", "style", "tone"],
     "quality": ["design", "style", "features", "goals", "scope"],
     "scope": ["features", "pages", "deliverables", "frequency", "goals", "metrics", "scope", "quantity", "length"],
+    "goal": ["goals", "metrics", "scope"],
 }
 
 GENERIC_EXTRA_FIELDS = {"other": "Other details", "constraint": "Constraints", "responsibility": "Responsibilities"}
@@ -119,12 +120,32 @@ def fields_for(ptype: str) -> dict:
     return out
 
 
+# Tamil-script and Devanagari keywords, so requests with no English word still get the right type.
+NATIVE_KEYWORDS = {
+    "website": ["வெப்சைட்", "இணையதளம்", "வலைத்தளம்", "वेबसाइट"],
+    "app": ["செயலி", "மொபைல் ஆப்", "ऐप", "एप्लिकेशन"],
+    "design": ["லோகோ", "போஸ்டர்", "விசிட்டிங் கார்டு", "लोगो", "पोस्टर"],
+    "video": ["வீடியோ", "ரீல்ஸ்", "वीडियो", "रील"],
+    "social": ["இன்ஸ்டாகிராம்", "இன்ஸ்டா", "इंस्टाग्राम"],
+    "writing": ["கட்டுரை", "ப்ளாக்", "ब्लॉग", "लेख"],
+    "dashboard": ["டாஷ்போர்டு", "डैशबोर्ड"],
+}
+# A native keyword must start a word, but may carry a suffix (லோகோவை = "the logo", object case).
+_NATIVE_START = r"(?<![\w\u0B80-\u0BFF\u0900-\u097F])"
+
+
+def _keyword_hit(k: str, low: str) -> bool:
+    if k.isascii():
+        return re.search(r"(?<![\w])" + re.escape(k) + r"(?![\w])", low) is not None
+    return re.search(_NATIVE_START + re.escape(k), low) is not None
+
+
 def detect_type(text: str) -> tuple[str, int]:
     """Keyword vote. Returns (type, score); score 0 means no keyword matched."""
     low = text.lower()
     best, best_score = "general", 0
     for tid, t in TYPES.items():
-        score = sum(1 for k in t["keywords"] if re.search(r"(?<![\w])" + re.escape(k) + r"(?![\w])", low))
+        score = sum(1 for k in t["keywords"] + NATIVE_KEYWORDS.get(tid, []) if _keyword_hit(k, low))
         if score > best_score:
             best, best_score = tid, score
     return best, best_score
@@ -135,7 +156,9 @@ def field_for_category(ptype: str, category: str) -> str:
     for cand in CATEGORY_FIELD.get(category, []):
         if cand in f:
             return cand
-    return next(iter(f))
+    # No matching field for this type (e.g. a style word on a dashboard): file it under Other,
+    # never under an unrelated field such as "platforms".
+    return "other"
 
 
 def all_field_ids() -> list[str]:

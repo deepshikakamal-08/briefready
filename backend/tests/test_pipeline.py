@@ -239,3 +239,59 @@ def test_translate_api_status_codes(monkeypatch):
     with pytest.raises(ValidationError):  # at most 20 lines
         main.TranslateIn(lines=["q?"] * 21, target="ta")
 
+
+# ---------- Round 3 accuracy fixes (found with eval/run_eval.py) ----------
+def _terms(text):
+    return [h["term"].lower() for h in find_vague_terms(text)]
+
+
+def test_fix1_around_is_vague_only_without_a_number():
+    assert _terms("Budget around Rs 25,000.") == []
+    assert _terms("Budget approx. 20,000 and around 5 pages") == []
+    assert _terms("Budget is around, not sure yet") == ["around"]
+
+
+def test_fix1_next_month_is_vague_only_without_a_day():
+    from app.rules import find_explicit_dates
+    assert _terms("next month 10th kulla mudichidunga") == []
+    assert _terms("Need it next week Friday") == []
+    assert _terms("Need it next month") == ["next month"]
+    assert [d["text"] for d in find_explicit_dates("next month 10th kulla")] == ["next month 10th"]
+    def broken(_t):
+        raise LLMError("down")
+    r = review("Need a website for my shop, ready by next month 10th.", llm=broken)  # rule-only mode
+    assert any(it["field"] == "deadline" and it["status"] == "confirmed" for it in r["items"])
+
+
+def test_fix1_question_about_time_leaves_deadline_missing():
+    r = review("We want an app like Swiggy but for local tailors. Can you tell me how long it will take?", llm=fake_llm([]))
+    assert "deadline" in {m["field"] for m in r["missing"]}
+
+
+def test_fix1_konjam_alone_is_not_a_budget_word():
+    assert _terms("Konjam colourful ah irukkanum") == []
+    assert _terms("Budget konjam kammi dhan") == ["konjam kammi"]
+
+
+def test_fix2_vague_word_without_a_matching_field_goes_to_other():
+    r = review("Please handle our Instagram. We want more followers. Post regularly and make it look professional.",
+               llm=fake_llm([], ptype="social"))
+    by_quote = {it["quote"].lower(): it["field"] for it in r["items"]}
+    assert by_quote["look professional"] == "other"      # was "platforms" before the fix
+    assert by_quote["more followers"] == "goals"         # was "frequency"
+    assert all(it["field"] != "platforms" for it in r["items"])
+
+
+def test_fix3_type_detected_without_english_keywords():
+    from app.checklists import detect_type
+    assert detect_type("எங்கள் புதிய டீ கடைக்கு ஒரு லோகோ வேண்டும். அழகா இருக்கணும்.")[0] == "design"
+    assert detect_type("मुझे शादी का वीडियो एडिट करवाना है")[0] == "video"
+    assert detect_type("எனக்கு லோகோவை மாற்ற வேண்டும்")[0] == "design"   # suffix still matches
+    assert detect_type("इसका उल्लेख करें")[0] == "general"   # "लेख" inside another word does not count
+
+
+def test_fix4_short_weekday_names_need_a_preposition():
+    from app.rules import find_explicit_dates
+    assert find_explicit_dates("topics: ingredients and sun care, mon amour") == []
+    assert [d["text"] for d in find_explicit_dates("Deliver by Sat please")] == ["by Sat"]
+    assert [d["text"] for d in find_explicit_dates("Need it by Friday")] == ["by Friday"]
