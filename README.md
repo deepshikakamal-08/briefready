@@ -37,7 +37,7 @@
 | Prioritised client questions to copy | Done (WhatsApp and email formats) |
 | Masking, no storage, human oversight | Done |
 | Fallback chain | Done |
-| Evaluation on a labelled test set | Script ready (`eval/run_eval.py`); labelling in progress |
+| Evaluation on a labelled test set | Done in Round 3: 12 team-labelled requests, see Measured accuracy |
 
 **Added beyond the plan:** client-reply loop (paste the client's answers and the brief updates), prompt-injection guard, live "Plain AI vs BriefReady" comparison, field-evidence check (a quote only fills a field it actually mentions), landing page with a 60-second judge tour.
 
@@ -59,6 +59,32 @@ We shared the live link with 3 testers from our network and asked them to try it
 - **Questions (T1, T3):** both would send the suggested questions to clients, which supports the risk-ranked questions improvement.
 
 Limitations: 3 testers, recruited from our own network; feedback was informal (WhatsApp).
+
+## Measured accuracy (Round 3)
+
+**Test set:** 12 requests, all written and hand-labelled by our team (`eval/testset.json`): the 6 English requests from the Round 1 baseline, plus 6 added in Round 3 (2 Tanglish, 1 Hinglish, 1 Tamil script, 2 English). For each request, every checklist field of its project type is labelled Confirmed, Unclear or Missing from the request text only, and the vague phrases are listed. `eval/run_eval.py` compares BriefReady's output with these labels; precision and recall are micro-averaged over all fields. Full per-request tables: `eval/results.md`.
+
+| Metric | Rules only, before | Rules only, after | AI, before | AI, after |
+|---|---|---|---|---|
+| Confirmed precision | 1.00 (2/2) | 1.00 (3/3) | 0.92 (23/25) | 0.96 (27/28) |
+| Confirmed recall | 0.06 (2/34) | 0.09 (3/34) | 0.68 (23/34) | 0.79 (27/34) |
+| Unclear precision | 0.61 (11/18) | 0.93 (13/14) | 0.62 (10/16) | 0.87 (13/15) |
+| Unclear recall | 0.69 (11/16) | 0.81 (13/16) | 0.62 (10/16) | 0.81 (13/16) |
+| Missing precision | 0.63 (55/87) | 0.62 (56/90) | 0.82 (54/66) | 0.86 (55/64) |
+| Missing recall | 0.96 (55/57) | 0.98 (56/57) | 0.95 (54/57) | 0.96 (55/57) |
+| Vague-term recall | 0.92 (22/24) | 0.92 (22/24) | 0.92 (22/24) | 0.92 (22/24) |
+| Project type correct | 11/12 | 12/12 | 12/12 | 12/12 |
+| AI suggestions rejected by the verifier | no AI calls | no AI calls | 0 | 0 |
+
+AI runs: Sarvam `sarvam-105b`, temperature 0, one run each, 17 Dec 2026. "Rules only" is the fallback mode with no AI: it can confirm only explicit dates, so its low Confirmed recall is expected.
+
+**What changed between before and after** (found by reading the errors in the "before" runs):
+1. Vague words are judged in context: "around Rs 25,000" is a stated budget, "next month 10th" is a date, and a question like "how long will it take?" leaves the deadline Missing instead of Unclear.
+2. A vague word with no matching field (for example "look professional" on an Instagram request) is filed under Other instead of an unrelated field.
+3. Project type is detected from Tamil-script and Hindi-script words, not only English keywords.
+4. Short day names count as dates only after "by", "on" or similar ("sun care" is not a deadline).
+
+**Caveats.** The fixes were tuned on these same 12 requests, so the "after" numbers are optimistic. The set is small and team-written, and each AI run is a single run, so small differences can come from run-to-run variation. Remaining known errors include vague words missing from our list (for example "colourful ah", "friendly").
 
 ## What it does
 
