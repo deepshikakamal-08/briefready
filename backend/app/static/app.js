@@ -162,9 +162,20 @@ function renderBrief() {
   $("#printBrief").onclick = () => { selectTab("brief"); window.print(); };
 }
 
+const LANGS = [["en", "English"], ["ta", "Tamil"], ["hi", "Hindi"], ["tanglish", "Tanglish"], ["hinglish", "Hinglish"]];
+const MSG_EN = { hi: "Hi! Before we start, could you confirm a few things?", thanks: "Thanks!",
+  mailHi: "Hello,", mailIntro: "Thank you for the project details. Before we begin, could you please confirm the following:", mailBye: "Best regards" };
+let msgText = { ...MSG_EN };
+
 function renderQuestions() {
   const qs = data.questions;
-  let h = `<p class="muted small">Ranked by how likely the gap is to cause a dispute. Edit, untick or reorder before sending.</p>`;
+  msgText = { ...MSG_EN };
+  const det = (data.language && data.language.code) || "en";
+  const opts = LANGS.map(([c, l]) => `<option value="${c}" ${c === det ? "selected" : ""}>${l}${c === det ? " (detected)" : ""}</option>`).join("");
+  let h = `<div class="langRow"><label for="qLang">Client's language</label><select id="qLang">${opts}</select>
+    <button type="button" class="ghost" id="doTranslate">Translate questions</button></div>
+    <p id="trNote" class="muted small" aria-live="polite">${det !== "en" ? `The client wrote in ${esc(data.language.label)}. Translate the questions so they read naturally to them.` : "Questions are in English. Pick a language to translate them."}</p>`;
+  h += `<p class="muted small">Ranked by how likely the gap is to cause a dispute. Edit or untick before sending.</p>`;
   h += qs.map((q) => `<div class="q"><input type="checkbox" aria-label="Include question" ${q.included ? "checked" : ""} data-q="${q.id}">
     <span class="pr ${q.priority}">${q.priority}</span><textarea data-q="${q.id}" rows="2">${esc(q.text)}</textarea></div>`).join("");
   h += `<div class="actions"><button type="button" class="primary" id="copyQ">Copy questions (WhatsApp)</button><button type="button" class="ghost" id="copyQe">Copy as email</button></div>`;
@@ -183,8 +194,33 @@ function renderQuestions() {
     catch (ex) { show("reviewView"); e.textContent = ex.message; e.hidden = false; }
   };
   const chosen = () => qs.filter((q) => document.querySelector(`input[data-q="${q.id}"]`).checked).map((q) => document.querySelector(`textarea[data-q="${q.id}"]`).value.trim()).filter(Boolean);
-  $("#copyQ").onclick = () => copy(["Hi! Before we start, could you confirm a few things?", ...chosen().map((t, i) => `${i + 1}. ${t}`), "Thanks!"].join("\n"), "Questions copied");
-  $("#copyQe").onclick = () => copy(["Hello,", "", "Thank you for the project details. Before we begin, could you please confirm the following:", "", ...chosen().map((t, i) => `${i + 1}. ${t}`), "", "Best regards"].join("\n"), "Email copied");
+  $("#copyQ").onclick = () => copy([msgText.hi, ...chosen().map((t, i) => `${i + 1}. ${t}`), msgText.thanks].join("\n"), "Questions copied");
+  $("#copyQe").onclick = () => copy([msgText.mailHi, "", msgText.mailIntro, "", ...chosen().map((t, i) => `${i + 1}. ${t}`), "", msgText.mailBye].join("\n"), "Email copied");
+  $("#doTranslate").onclick = () => translateQuestions(qs);
+}
+
+async function translateQuestions(qs) {
+  const target = $("#qLang").value, btn = $("#doTranslate"), note = $("#trNote");
+  const boxes = qs.map((q) => document.querySelector(`textarea[data-q="${q.id}"]`));
+  if (target === "en") {
+    qs.forEach((q, i) => (boxes[i].value = q.text)); msgText = { ...MSG_EN };
+    note.textContent = "Questions are back in English."; return;
+  }
+  const keys = Object.keys(MSG_EN);
+  const lines = [...qs.map((q) => q.text), ...keys.map((k) => MSG_EN[k])];
+  btn.disabled = true; btn.textContent = "Translating…"; note.textContent = "Asking Sarvam to translate…";
+  try {
+    const r = await fetch("/api/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines, target }) });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.detail || "Translation failed, so the questions stay in English.");
+    qs.forEach((q, i) => (boxes[i].value = body.lines[i]));
+    keys.forEach((k, j) => (msgText[k] = body.lines[qs.length + j]));
+    note.innerHTML = `<b>AI translation into ${esc(body.language)}.</b> Please review before sending. The client's quoted words are kept as they wrote them.`;
+  } catch (ex) {
+    note.textContent = ex.message;
+  } finally {
+    btn.disabled = false; btn.textContent = "Translate questions";
+  }
 }
 
 // ---------- tabs, copy, dialogs ----------

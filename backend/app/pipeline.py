@@ -3,6 +3,7 @@ from typing import Callable
 
 from .brief import build_brief
 from .checklists import TYPES, detect_type
+from .language import detect_language
 from .llm import LLMError, extract
 from .questions import build_questions
 from .redact import redact
@@ -87,6 +88,7 @@ def review(text: str, project_type: str | None = None,
         "project_type_label": TYPES[ptype]["label"],
         "text": masked,
         "redactions": redactions,
+        "language": detect_language(text),
         "has_reply": REPLY_SEPARATOR in masked,
         "injection": injection,
         "injection_notice": ("This request contains text that tries to instruct the AI "

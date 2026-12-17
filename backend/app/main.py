@@ -15,6 +15,8 @@ except ImportError:
 
 from .checklists import TYPES
 from .compare import compare
+from .language import LANGUAGES
+from .translate import TranslateError, translate_lines
 from .pipeline import MAX_CHARS, InputError, review
 
 # Never log request bodies: they may contain client details.
@@ -73,4 +75,26 @@ def api_compare(body: CompareIn):
         raise HTTPException(status_code=400, detail="Please paste one request of 10 to 5000 characters.")
     result = compare(body.text)
     log.info("compare available=%s total=%s not_in_request=%s", result.get("available"), result.get("total"), result.get("not_in_request"))
+    return result
+
+
+class TranslateIn(BaseModel):
+    lines: list[str] = Field(..., max_length=20)
+    target: str
+
+
+@app.get("/api/languages")
+def languages():
+    return [{"code": k, "label": v} for k, v in LANGUAGES.items()]
+
+
+@app.post("/api/translate")
+def api_translate(body: TranslateIn):
+    if any(len(x) > 600 for x in body.lines):
+        raise HTTPException(status_code=400, detail="Each line must be under 600 characters.")
+    try:
+        result = translate_lines(body.lines, body.target)
+    except TranslateError as e:
+        raise HTTPException(status_code=503 if "unavailable" in str(e) else 400, detail=str(e))
+    log.info("translate target=%s lines=%d provider=%s", body.target, len(body.lines), result.get("provider"))
     return result

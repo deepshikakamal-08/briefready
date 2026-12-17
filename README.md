@@ -23,7 +23,7 @@
 |---|---|---|
 | **1. Risk-ranked client questions** | Done | Client questions tab: High / Medium / Low priority, deadline, scope and budget first |
 | **2. Never-break fallback** | Done | Sarvam → retry → Groq backup → rule-only mode with a clear notice (tested in `tests/test_pipeline.py`) |
-| **3. Indian-language input (Tamil / Hindi)** | Partly done | Vague-word rules for Tanglish, Hinglish, Tamil and Hindi script; Sarvam extracts from mixed-language text. Questions in the client's language are planned for Round 3 |
+| **3. Indian-language input and questions (Tamil / Hindi)** | Done (Round 3) | The client's language is detected (English, Tamil, Hindi, Tanglish, Hinglish); vague words are caught in all of them; in the Client questions tab, one click translates the questions (and the greeting) into the client's language with Sarvam, clearly labelled as an AI translation to review |
 
 ## Progress against the Round 1 plan
 
@@ -70,6 +70,7 @@ Limitations: 3 testers, recruited from our own network; feedback was informal (W
 6. **Client replied?** Paste their answers; the brief is re-checked against the request *and* the reply, and answered fields become Confirmed with quotes.
 7. **Prompt-injection guard:** text that tries to instruct the AI is flagged, and anything quoted from it is never treated as Confirmed.
 8. **Export:** copy, download `.md`, or print / save as PDF.
+10. **Questions in the client's language:** the request's language is detected, and the questions can be translated into Tamil, Hindi, Tanglish or Hinglish with one click.
 9. **Plain AI vs BriefReady:** a live side-by-side that asks the same AI for an ordinary brief and marks every statement that is not in the client's request.
 
 ## Architecture: the AI proposes, code decides

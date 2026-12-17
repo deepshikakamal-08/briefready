@@ -161,3 +161,36 @@ def test_field_needs_evidence_in_quote():
     r = review(BAKERY, llm=fake_llm(items))
     assert "pages" in {m["field"] for m in r["missing"]}  # pages count was never stated
     assert any(it["field"] == "other" and it["status"] == "confirmed" for it in r["items"])
+
+
+def test_language_detection():
+    from app.language import detect_language
+    assert detect_language("Bro en shop ku oru simple ah website venum, seekiram mudichidunga")["code"] == "tanglish"
+    assert detect_language("Bhai ek ecommerce app chahiye, jaldi banana hai")["code"] == "hinglish"
+    assert detect_language("எனக்கு ஒரு வெப்சைட் வேண்டும்")["code"] == "ta"
+    assert detect_language("मुझे एक वेबसाइट चाहिए")["code"] == "hi"
+    assert detect_language(BAKERY)["code"] == "en"
+
+
+def test_review_reports_language():
+    r = review("Bro en shop ku oru simple ah website venum, seekiram mudichidunga", llm=fake_llm([]))
+    assert r["language"]["code"] == "tanglish"
+
+
+def test_translate_lines_keeps_count_and_falls_back():
+    from app.translate import translate_lines, TranslateError
+    out = translate_lines(["What is the deadline?", "What is your budget?"], "tanglish",
+                          llm=lambda m: ({"lines": ["1. Deadline enna?", "Budget evlo?"]}, "fake"))
+    assert out["lines"] == ["Deadline enna?", "Budget evlo?"]
+    def broken(_m):
+        raise LLMError("down")
+    try:
+        translate_lines(["What is the deadline?"], "ta", llm=broken)
+        assert False
+    except TranslateError:
+        pass
+    try:  # wrong number of lines must be refused
+        translate_lines(["a?", "b?"], "hi", llm=lambda m: ({"lines": ["x"]}, "fake"))
+        assert False
+    except TranslateError:
+        pass
