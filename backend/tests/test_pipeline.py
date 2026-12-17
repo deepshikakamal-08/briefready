@@ -177,20 +177,65 @@ def test_review_reports_language():
     assert r["language"]["code"] == "tanglish"
 
 
-def test_translate_lines_keeps_count_and_falls_back():
-    from app.translate import translate_lines, TranslateError
+def test_translate_lines_keeps_count_and_strips_numbering():
+    from app.translate import translate_lines
     out = translate_lines(["What is the deadline?", "What is your budget?"], "tanglish",
-                          llm=lambda m: ({"lines": ["1. Deadline enna?", "Budget evlo?"]}, "fake"))
+                          llm=lambda m: ({"lines": ["1. Deadline enna?", "2) Budget evlo?"]}, "fake"))
     assert out["lines"] == ["Deadline enna?", "Budget evlo?"]
+    assert out["provider"] == "fake" and out["language"].startswith("Tanglish")
+
+
+def test_translate_refuses_wrong_count():
+    from app.translate import translate_lines, TranslateError
+    try:
+        translate_lines(["a?", "b?"], "hi", llm=lambda m: ({"lines": ["x"]}, "fake"))
+        assert False, "wrong number of lines must be refused"
+    except TranslateError as e:
+        assert e.status == 502
+
+
+def test_translate_falls_back_when_ai_fails():
+    from app.translate import translate_lines, TranslateError
     def broken(_m):
         raise LLMError("down")
     try:
         translate_lines(["What is the deadline?"], "ta", llm=broken)
+        assert False, "AI failure must raise"
+    except TranslateError as e:
+        assert e.status == 503
+
+
+def test_translate_english_and_unknown_language():
+    from app.translate import translate_lines, TranslateError
+    assert translate_lines(["Hi?"], "en")["lines"] == ["Hi?"]  # no AI call for English
+    try:
+        translate_lines(["Hi?"], "fr", llm=lambda m: ({"lines": ["Salut?"]}, "fake"))
         assert False
-    except TranslateError:
-        pass
-    try:  # wrong number of lines must be refused
-        translate_lines(["a?", "b?"], "hi", llm=lambda m: ({"lines": ["x"]}, "fake"))
-        assert False
-    except TranslateError:
-        pass
+    except TranslateError as e:
+        assert e.status == 400
+
+
+def test_translate_api_status_codes(monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from pydantic import ValidationError
+    from app import main, translate
+
+    assert {"en", "ta", "hi", "tanglish", "hinglish"} == {x["code"] for x in main.languages()}
+
+    monkeypatch.setattr(translate, "chat_json", lambda msgs: ({"lines": ["Budget evlo?"]}, "fake"))
+    assert main.api_translate(main.TranslateIn(lines=["What is your budget?"], target="tanglish"))["lines"] == ["Budget evlo?"]
+
+    def down(_msgs):
+        raise LLMError("no AI provider configured")
+    monkeypatch.setattr(translate, "chat_json", down)
+    with pytest.raises(HTTPException) as e:
+        main.api_translate(main.TranslateIn(lines=["What is your budget?"], target="ta"))
+    assert e.value.status_code == 503
+
+    with pytest.raises(HTTPException) as e:  # each line must be under 600 characters
+        main.api_translate(main.TranslateIn(lines=["x" * 600], target="ta"))
+    assert e.value.status_code == 400
+    with pytest.raises(ValidationError):  # at most 20 lines
+        main.TranslateIn(lines=["q?"] * 21, target="ta")
+

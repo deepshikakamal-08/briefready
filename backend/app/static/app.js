@@ -197,27 +197,36 @@ function renderQuestions() {
   $("#copyQ").onclick = () => copy([msgText.hi, ...chosen().map((t, i) => `${i + 1}. ${t}`), msgText.thanks].join("\n"), "Questions copied");
   $("#copyQe").onclick = () => copy([msgText.mailHi, "", msgText.mailIntro, "", ...chosen().map((t, i) => `${i + 1}. ${t}`), "", msgText.mailBye].join("\n"), "Email copied");
   $("#doTranslate").onclick = () => translateQuestions(qs);
+  $("#qLang").onchange = () => { if ($("#qLang").value === "en") restoreEnglish(qs, "Questions are back in English."); };
+}
+
+function restoreEnglish(qs, message) {
+  qs.forEach((q) => (document.querySelector(`textarea[data-q="${q.id}"]`).value = q.text));
+  msgText = { ...MSG_EN };
+  const note = $("#trNote"); note.classList.remove("error"); note.textContent = message;
 }
 
 async function translateQuestions(qs) {
   const target = $("#qLang").value, btn = $("#doTranslate"), note = $("#trNote");
+  if (target === "en") { restoreEnglish(qs, "Questions are back in English."); return; }
   const boxes = qs.map((q) => document.querySelector(`textarea[data-q="${q.id}"]`));
-  if (target === "en") {
-    qs.forEach((q, i) => (boxes[i].value = q.text)); msgText = { ...MSG_EN };
-    note.textContent = "Questions are back in English."; return;
-  }
   const keys = Object.keys(MSG_EN);
   const lines = [...qs.map((q) => q.text), ...keys.map((k) => MSG_EN[k])];
-  btn.disabled = true; btn.textContent = "Translating…"; note.textContent = "Asking Sarvam to translate…";
+  btn.disabled = true; btn.textContent = "Translating…";
+  note.classList.remove("error"); note.textContent = "Asking Sarvam to translate…";
   try {
-    const r = await fetch("/api/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines, target }) });
+    let r;
+    try { r = await fetch("/api/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines, target }) }); }
+    catch { throw new Error("Could not reach the server, so the questions stay in English."); }
     const body = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(body.detail || "Translation failed, so the questions stay in English.");
+    if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Translation failed, so the questions stay in English.");
     qs.forEach((q, i) => (boxes[i].value = body.lines[i]));
     keys.forEach((k, j) => (msgText[k] = body.lines[qs.length + j]));
     note.innerHTML = `<b>AI translation into ${esc(body.language)}.</b> Please review before sending. The client's quoted words are kept as they wrote them.`;
   } catch (ex) {
-    note.textContent = ex.message;
+    // never leave a half-trusted or older translation on screen: go back to English
+    restoreEnglish(qs, ex.message);
+    note.classList.add("error");
   } finally {
     btn.disabled = false; btn.textContent = "Translate questions";
   }

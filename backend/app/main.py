@@ -90,11 +90,11 @@ def languages():
 
 @app.post("/api/translate")
 def api_translate(body: TranslateIn):
-    if any(len(x) > 600 for x in body.lines):
+    if any(len(x) >= 600 for x in body.lines):
         raise HTTPException(status_code=400, detail="Each line must be under 600 characters.")
     try:
         result = translate_lines(body.lines, body.target)
     except TranslateError as e:
-        raise HTTPException(status_code=503 if "unavailable" in str(e) else 400, detail=str(e))
+        raise HTTPException(status_code=e.status, detail=str(e))
     log.info("translate target=%s lines=%d provider=%s", body.target, len(body.lines), result.get("provider"))
     return result

@@ -3,6 +3,7 @@
 Questions stay deterministic in English; translation is an optional, clearly
 labelled step. If the AI fails, the caller keeps the English questions.
 """
+import re
 from typing import Callable
 
 from .language import LANGUAGES
@@ -19,13 +20,16 @@ STYLE = {
 
 
 class TranslateError(Exception):
-    pass
+    """status is the HTTP code the API should return: 400 bad input, 503 AI down, 502 bad AI output."""
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
 
 
 def translate_lines(lines: list[str], target: str,
                     llm: Callable[[list[dict]], tuple[dict, str]] | None = None) -> dict:
     if target == "en":
-        return {"lines": lines, "provider": None}
+        return {"lines": lines, "provider": None, "language": LANGUAGES["en"]}
     if target not in STYLE:
         raise TranslateError("Unsupported language.")
     if not lines or len(lines) > 20:
@@ -40,11 +44,10 @@ def translate_lines(lines: list[str], target: str,
     try:
         data, provider = call([{"role": "system", "content": system}, {"role": "user", "content": user}])
     except LLMError as e:
-        raise TranslateError("The AI service is unavailable, so the questions stay in English.") from e
+        raise TranslateError("The AI service is unavailable, so the questions stay in English.", status=503) from e
     out = data.get("lines") if isinstance(data, dict) else None
     if not isinstance(out, list) or len(out) != len(lines) or not all(isinstance(x, str) and x.strip() for x in out):
-        raise TranslateError("The translation came back incomplete, so the questions stay in English.")
+        raise TranslateError("The translation came back incomplete, so the questions stay in English.", status=502)
     # strip any "1. " numbering the model may have copied
-    import re
     out = [re.sub(r"^\s*\d+[.)]\s*", "", x).strip() for x in out]
     return {"lines": out, "provider": provider, "language": LANGUAGES[target]}
