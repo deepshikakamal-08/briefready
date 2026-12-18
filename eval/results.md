@@ -124,3 +124,27 @@ Written by `eval/run_eval.py`; each run is appended. Scoring rules are explained
 - Project type correct: 12/12
 - AI suggestions rejected by the verifier (quote not in the request): 0
 
+## Held-out: 2026-12-18, AI mode
+
+- Model: Sarvam sarvam-105b
+- Test set: `eval/heldout.json`, 6 team-written requests, 6 hand-labelled by the team
+
+| Request | Project type | Confirmed | Unclear | Missing | Vague terms found | AI suggestions rejected |
+|---|---|---|---|---|---|---|
+| H1 | social | P 4/5, R 4/4 | P -, R 0/1 | P 4/4, R 4/4 | 0/1 | 0 |
+| H2 | app | P 2/3, R 2/3 | P -, R 0/1 | P 5/6, R 5/5 | - | 0 |
+| H3 | video | P -, R 0/4 | P -, R 0/2 | P 3/9, R 3/3 | 0/1 | 1 |
+| H4 | website | P 2/2, R 2/4 | P 1/1, R 1/1 | P 4/6, R 4/4 | 0/2 | 0 |
+| H5 | design | P 4/4, R 4/4 | P -, R 0/1 | P 4/5, R 4/4 | 0/1 | 0 |
+| H6 | writing | P 3/3, R 3/3 | P 1/1, R 1/1 | P 4/4, R 4/4 | 1/1 | 0 |
+
+| Overall (micro-average) | Precision | Recall |
+|---|---|---|
+| Confirmed fields | 0.88 (15/17) | 0.68 (15/22) |
+| Unclear fields | 1.00 (2/2) | 0.29 (2/7) |
+| Missing fields | 0.71 (24/34) | 1.00 (24/24) |
+| Vague-term recall | | 0.17 (1/6) |
+
+- Project type correct: 6/6
+- AI suggestions rejected by the verifier (quote not in the request): 1
+
