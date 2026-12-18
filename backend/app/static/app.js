@@ -222,7 +222,8 @@ async function translateQuestions(qs) {
     if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Translation failed, so the questions stay in English.");
     qs.forEach((q, i) => (boxes[i].value = body.lines[i]));
     keys.forEach((k, j) => (msgText[k] = body.lines[qs.length + j]));
-    note.innerHTML = `<b>AI translation into ${esc(body.language)}.</b> Please review before sending. The client's quoted words are kept as they wrote them.`;
+    note.innerHTML = `<b>AI translation into ${esc(body.language)}.</b> Please review before sending. The client's quoted words are kept as they wrote them.`
+      + (body.kept_english ? ` ${body.kept_english} line${body.kept_english > 1 ? "s" : ""} stayed in English because the quoted words could not be kept safely.` : "");
   } catch (ex) {
     // never leave a half-trusted or older translation on screen: go back to English
     restoreEnglish(qs, ex.message);

@@ -23,7 +23,7 @@
 |---|---|---|
 | **1. Risk-ranked client questions** | Done | Client questions tab: High / Medium / Low priority, deadline, scope and budget first |
 | **2. Never-break fallback** | Done | Sarvam → retry → Groq backup → rule-only mode with a clear notice (tested in `tests/test_pipeline.py`) |
-| **3. Indian-language input and questions (Tamil / Hindi)** | Done (Round 3) | The client's language is detected (English, Tamil, Hindi, Tanglish, Hinglish); vague words are caught in all of them; in the Client questions tab, one click translates the questions (and the greeting) into the client's language with Sarvam, clearly labelled as an AI translation to review |
+| **3. Indian-language input and questions (Tamil / Hindi)** | Done (Round 3) | The client's language is detected (English, Tamil, Hindi, Tanglish, Hinglish); vague words are caught in all of them; in the Client questions tab, one click translates the questions (and the greeting) into the client's language with Sarvam's Translate API (`mayura:v1`), clearly labelled as an AI translation to review |
 
 ## Progress against the Round 1 plan
 
@@ -99,7 +99,7 @@ AI runs: Sarvam `sarvam-105b`, temperature 0, one run each (17 Dec 2026; held-ou
 7. **Prompt-injection guard:** text that tries to instruct the AI is flagged, and anything quoted from it is never treated as Confirmed.
 8. **Export:** copy, download `.md`, or print / save as PDF.
 9. **Plain AI vs BriefReady:** a live side-by-side that asks the same AI for an ordinary brief and marks every statement that is not in the client's request.
-10. **Questions in the client's language:** the request's language (English, Tamil, Hindi, Tanglish or Hinglish) is detected by code, with no AI. In the Client questions tab, one click translates the questions and the greeting and sign-off into that language with Sarvam (Groq backup). The result is labelled as an AI translation to review before sending; if the AI is unavailable, the questions stay in English.
+10. **Questions in the client's language:** the request's language (English, Tamil, Hindi, Tanglish or Hinglish) is detected by code, with no AI. In the Client questions tab, one click translates the questions and the greeting and sign-off into that language with Sarvam's Translate API (`mayura:v1`: colloquial Tamil or Hindi script, or code-mixed Tanglish or Hinglish in English letters). The client's quoted words are never sent for translation: code swaps them for placeholders and puts them back. Code also refuses a translation that came back mostly unchanged, or Tamil/Hindi output with no Tamil/Hindi script. The result is labelled as an AI translation to review before sending; on any failure the questions stay in English with a clear error.
 
 ## Architecture: the AI proposes, code decides
 
@@ -161,7 +161,8 @@ Alternative: Render, using `render.yaml` (New → Blueprint).
 
 ## APIs, models, libraries and services
 - **Sarvam AI API**, model `sarvam-105b`: requirement extraction (structured JSON output).
-- Backup model: Groq API, model `openai/gpt-oss-120b` (used only if Sarvam fails).
+- Backup model: Groq API, model `openai/gpt-oss-120b` (used only if Sarvam fails; not used for translation).
+- **Sarvam Translate API**, model `mayura:v1`: translating the client questions into Tamil, Hindi, Tanglish or Hinglish.
 - Python: FastAPI, Uvicorn, Pydantic, rapidfuzz, python-dotenv, pytest.
 - Frontend: plain HTML, CSS and JavaScript (no framework).
 - Hosting: Vercel (Render config also included).

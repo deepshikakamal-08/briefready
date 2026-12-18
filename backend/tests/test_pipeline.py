@@ -177,39 +177,117 @@ def test_review_reports_language():
     assert r["language"]["code"] == "tanglish"
 
 
-def test_translate_lines_keeps_count_and_strips_numbering():
+# ---------- Translation (Sarvam Translate API, mayura:v1), with a fake HTTP layer ----------
+def _fake_post(mapping):
+    """Fake translator: records payloads, answers from a dict (or echoes the input)."""
+    calls = []
+    def post(payload):
+        calls.append(payload)
+        return mapping.get(payload["input"], payload["input"])
+    return post, calls
+
+
+def test_translate_sends_the_right_params_per_language():
     from app.translate import translate_lines
-    out = translate_lines(["What is the deadline?", "What is your budget?"], "tanglish",
-                          llm=lambda m: ({"lines": ["1. Deadline enna?", "2) Budget evlo?"]}, "fake"))
-    assert out["lines"] == ["Deadline enna?", "Budget evlo?"]
-    assert out["provider"] == "fake" and out["language"].startswith("Tanglish")
+    want = {"ta": ("ta-IN", "modern-colloquial", "fully-native"),
+            "hi": ("hi-IN", "modern-colloquial", "fully-native"),
+            "tanglish": ("ta-IN", "code-mixed", "roman"),
+            "hinglish": ("hi-IN", "code-mixed", "roman")}
+    answers = {"ta": "பட்ஜெட் என்ன?", "hi": "बजट क्या है?", "tanglish": "Budget evlo?", "hinglish": "Budget kitna hai?"}
+    for lang, (code, mode, script) in want.items():
+        post, calls = _fake_post({"What is your budget?": answers[lang]})
+        out = translate_lines(["What is your budget?"], lang, post=post)
+        assert out["lines"] == [answers[lang]]
+        assert calls == [{"input": "What is your budget?", "source_language_code": "en-IN", "model": "mayura:v1",
+                          "target_language_code": code, "mode": mode, "output_script": script}]
 
 
-def test_translate_refuses_wrong_count():
+def test_translate_protects_and_restores_quoted_words():
+    from app.translate import translate_lines
+    line = 'You mentioned "seekiram mudichidunga". What is the exact deadline?'
+    post, calls = _fake_post({"You mentioned [1]. What is the exact deadline?": "Neenga [1] nu sonneenga. Deadline enna?"})
+    out = translate_lines([line], "tanglish", post=post)
+    assert calls[0]["input"] == "You mentioned [1]. What is the exact deadline?"   # quote never sent for translation
+    assert out["lines"] == ['Neenga "seekiram mudichidunga" nu sonneenga. Deadline enna?'] and out["kept_english"] == 0
+
+
+def test_translate_keeps_a_line_in_english_if_its_placeholder_is_lost():
+    from app.translate import translate_lines
+    lines = ['You mentioned "soon". When?', "What is your budget?", "Who provides photos?"]
+    post, _ = _fake_post({"You mentioned [1]. When?": "நீங்க க்யூஎக்ஸ்1 சொன்னீங்க. எப்போ?",  # placeholder spelled out, lost
+                          "What is your budget?": "பட்ஜெட் என்ன?", "Who provides photos?": "போட்டோஸ் யாரு தருவாங்க?"})
+    out = translate_lines(lines, "ta", post=post)
+    assert out["lines"] == [lines[0], "பட்ஜெட் என்ன?", "போட்டோஸ் யாரு தருவாங்க?"] and out["kept_english"] == 1
+
+
+def test_translate_refuses_mostly_unchanged_output():
     from app.translate import translate_lines, TranslateError
+    post, _ = _fake_post({"Thanks!": "Nandri!"})   # 2 of 3 lines come back in English
     try:
-        translate_lines(["a?", "b?"], "hi", llm=lambda m: ({"lines": ["x"]}, "fake"))
-        assert False, "wrong number of lines must be refused"
+        translate_lines(["What is your budget?", "Who provides photos?", "Thanks!"], "tanglish", post=post)
+        assert False, "unchanged output must be refused"
     except TranslateError as e:
         assert e.status == 502
 
 
-def test_translate_falls_back_when_ai_fails():
+def test_translate_refuses_tamil_or_hindi_without_their_script():
     from app.translate import translate_lines, TranslateError
-    def broken(_m):
-        raise LLMError("down")
+    post, _ = _fake_post({"What is your budget?": "Budget evlo?"})   # roman text where Tamil script was asked
     try:
-        translate_lines(["What is the deadline?"], "ta", llm=broken)
-        assert False, "AI failure must raise"
+        translate_lines(["What is your budget?"], "ta", post=post)
+        assert False, "Tamil output with no Tamil script must be refused"
     except TranslateError as e:
+        assert e.status == 502
+
+
+def test_translate_falls_back_when_the_api_fails(monkeypatch):
+    import urllib.error
+    from app import translate
+    monkeypatch.setenv("SARVAM_API_KEY", "test-key")
+    def http_error(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", {}, None)
+    monkeypatch.setattr(translate.urllib.request, "urlopen", http_error)
+    try:
+        translate.translate_lines(["What is your budget?"], "hi")
+        assert False, "API failure must raise"
+    except translate.TranslateError as e:
         assert e.status == 503
+
+
+def test_call_sarvam_uses_the_documented_request_and_response(monkeypatch):
+    import io, json as _json
+    from app import translate
+    monkeypatch.setenv("SARVAM_API_KEY", "test-key")
+    seen = {}
+    class Resp(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    def fake_urlopen(req, timeout):
+        seen["url"], seen["key"], seen["body"] = req.full_url, req.get_header("Api-subscription-key"), _json.loads(req.data)
+        return Resp(_json.dumps({"request_id": "r1", "translated_text": "बजट क्या है?", "source_language_code": "en-IN"}).encode())
+    monkeypatch.setattr(translate.urllib.request, "urlopen", fake_urlopen)
+    assert translate.translate_lines(["What is your budget?"], "hi")["lines"] == ["बजट क्या है?"]
+    assert seen["url"] == "https://api.sarvam.ai/translate" and seen["key"] == "test-key"
+    assert seen["body"]["model"] == "mayura:v1" and seen["body"]["target_language_code"] == "hi-IN"
+
+
+def test_translate_retries_a_failed_call_once():
+    from app.translate import translate_lines, TranslateError
+    attempts = []
+    def flaky(payload):
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise TranslateError("busy", status=503)
+        return "Budget kitna hai?"
+    assert translate_lines(["What is your budget?"], "hinglish", post=flaky)["lines"] == ["Budget kitna hai?"]
+    assert len(attempts) == 2
 
 
 def test_translate_english_and_unknown_language():
     from app.translate import translate_lines, TranslateError
-    assert translate_lines(["Hi?"], "en")["lines"] == ["Hi?"]  # no AI call for English
+    assert translate_lines(["Hi?"], "en", post=lambda p: 1 / 0)["lines"] == ["Hi?"]  # no API call for English
     try:
-        translate_lines(["Hi?"], "fr", llm=lambda m: ({"lines": ["Salut?"]}, "fake"))
+        translate_lines(["Hi?"], "fr", post=lambda p: "Salut?")
         assert False
     except TranslateError as e:
         assert e.status == 400
@@ -220,15 +298,16 @@ def test_translate_api_status_codes(monkeypatch):
     from fastapi import HTTPException
     from pydantic import ValidationError
     from app import main, translate
+    from app.translate import TranslateError
 
     assert {"en", "ta", "hi", "tanglish", "hinglish"} == {x["code"] for x in main.languages()}
 
-    monkeypatch.setattr(translate, "chat_json", lambda msgs: ({"lines": ["Budget evlo?"]}, "fake"))
+    monkeypatch.setattr(translate, "call_sarvam", lambda payload: "Budget evlo?")
     assert main.api_translate(main.TranslateIn(lines=["What is your budget?"], target="tanglish"))["lines"] == ["Budget evlo?"]
 
-    def down(_msgs):
-        raise LLMError("no AI provider configured")
-    monkeypatch.setattr(translate, "chat_json", down)
+    def down(_payload):
+        raise TranslateError("The translation service is unavailable, so the questions stay in English.", status=503)
+    monkeypatch.setattr(translate, "call_sarvam", down)
     with pytest.raises(HTTPException) as e:
         main.api_translate(main.TranslateIn(lines=["What is your budget?"], target="ta"))
     assert e.value.status_code == 503
