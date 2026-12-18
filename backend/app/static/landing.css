@@ -52,3 +52,4 @@ b.c{color:#15803d}b.u{color:#b45309}b.m{color:#b91c1c}
 .st{display:inline-block;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:4px;padding:1px 6px;margin-right:8px;vertical-align:1px}
 .st.c{background:#bbf7d0;color:#14532d}.st.u{background:#fde68a;color:#78350f}.st.m{background:#fecaca;color:#7f1d1d}
 .mini li{border-left:4px solid}.mini .c{border-color:#16a34a}.mini .u{border-color:#d97706}.mini .m{border-color:#dc2626}
+a:focus-visible,button:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}

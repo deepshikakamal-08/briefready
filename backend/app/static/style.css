@@ -9,7 +9,7 @@ h1{text-align:center;margin:12px 0 6px;font-size:1.9rem}
 .sub{text-align:center;color:#475569;margin:0 0 18px}
 form{max-width:860px;margin:0 auto}
 textarea{width:100%;padding:14px;border:2px solid #94a3b8;border-radius:10px;font:inherit;font-size:1rem;resize:vertical;background:#fff}
-textarea:focus,select:focus,button:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
+textarea:focus,select:focus,button:focus-visible,a:focus-visible,input:focus-visible,mark:focus-visible,[contenteditable]:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
 .row{display:flex;justify-content:flex-end;gap:12px;align-items:center;margin-top:6px}
 .controls{justify-content:space-between;flex-wrap:wrap}
 .select{display:flex;gap:8px;align-items:center}

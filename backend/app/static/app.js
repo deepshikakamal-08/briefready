@@ -13,6 +13,26 @@ const EXAMPLES = [
 
 let data = null;
 let lastRequest = { text: "", project_type: null };
+let busy = false;  // one review request at a time (no duplicates from double clicks)
+
+// Every API call goes through here: a 60-second limit and one plain-English message for any failure.
+const TIMEOUT_MS = 60000;
+async function postJSON(path, payload) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), TIMEOUT_MS);
+  try {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), signal: ctl.signal });
+    const body = await r.json().catch(() => { if (ctl.signal.aborted) throw new DOMException("", "AbortError"); return {}; });
+    if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Something went wrong. Please try again.");
+    return body;
+  } catch (ex) {
+    if (ex.name === "AbortError") throw new Error("The AI took more than a minute to answer, so we stopped waiting. Please try again; your text is still here.");
+    if (ex instanceof TypeError) throw new Error("Could not reach the server. Check your connection and try again.");
+    throw ex;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // ---------- paste view ----------
 const req = $("#req");
@@ -43,18 +63,16 @@ $("#form").addEventListener("submit", async (e) => {
 });
 
 async function runReview(payload, tab = "review") {
+  if (busy) return;
+  busy = true; $("#go").disabled = true;
   show("loading");
   const slow = setTimeout(() => ($("#loadMsg").textContent = "Still working… the AI can take up to a minute on a slow connection."), 6000);
   try {
-    const r = await fetch("/api/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    const body = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(body.detail || "Something went wrong. Please try again.");
-    data = body;
+    data = await postJSON("/api/review", payload);
     renderAll(tab);
     show("reviewView");
-  } catch (ex) {
-    throw new Error(ex.message && ex.message !== "Failed to fetch" ? ex.message : "Could not reach the server. Please try again.");
   } finally {
+    busy = false; $("#go").disabled = false;
     clearTimeout(slow); $("#loadMsg").textContent = "Reading the request…";
   }
 }
@@ -188,8 +206,8 @@ function renderQuestions() {
     <button type="button" class="ghost" id="doTranslate">Translate questions</button></div>
     <p id="trNote" class="muted small" aria-live="polite">${det !== "en" ? `The client wrote in ${esc(data.language.label)}. Translate the questions so they read naturally to them.` : "Questions are in English. Pick a language to translate them."}</p>`;
   h += `<p class="muted small">Ranked by how likely the gap is to cause a dispute. Edit or untick before sending.</p>`;
-  h += qs.map((q) => `<div class="q"><input type="checkbox" aria-label="Include question" ${q.included ? "checked" : ""} data-q="${q.id}">
-    <span class="pr ${q.priority}">${q.priority}</span><textarea data-q="${q.id}" rows="2">${esc(q.text)}</textarea></div>`).join("");
+  h += qs.map((q, i) => `<div class="q"><input type="checkbox" aria-label="Include question ${i + 1}" ${q.included ? "checked" : ""} data-q="${q.id}">
+    <span class="pr ${q.priority}">${q.priority}</span><textarea data-q="${q.id}" rows="2" aria-label="Question ${i + 1}">${esc(q.text)}</textarea></div>`).join("");
   h += `<div class="actions"><button type="button" class="primary" id="copyQ">Copy questions (WhatsApp)</button><button type="button" class="ghost" id="copyQe">Copy as email</button></div>`;
   h += `<div class="replyBox"><h3>Client replied? Paste their answers</h3>
     <p class="muted small">We re-check everything against the original request <b>and</b> the reply. Answered fields become Confirmed, with the client's words quoted.</p>
@@ -202,8 +220,10 @@ function renderQuestions() {
     const reply = $("#replyText").value.trim();
     const e = $("#replyErr");
     if (reply.length < 3) { e.textContent = "Paste the client's reply first."; e.hidden = false; return; }
+    if (busy) return;
+    $("#applyReply").disabled = true;
     try { await runReview({ ...lastRequest, reply }, "brief"); toast("Brief updated with the client's reply"); }
-    catch (ex) { show("reviewView"); e.textContent = ex.message; e.hidden = false; }
+    catch (ex) { show("reviewView"); e.textContent = ex.message; e.hidden = false; $("#applyReply").disabled = false; }
   };
   const chosen = () => qs.filter((q) => document.querySelector(`input[data-q="${q.id}"]`).checked).map((q) => document.querySelector(`textarea[data-q="${q.id}"]`).value.trim()).filter(Boolean);
   $("#copyQ").onclick = () => copy([msgText.hi, ...chosen().map((t, i) => `${i + 1}. ${t}`), msgText.thanks].join("\n"), "Questions copied");
@@ -227,21 +247,18 @@ async function translateQuestions(qs) {
     note.textContent = "No questions to translate. The greeting and sign-off are now in the chosen language."; return;
   }
   const lines = qs.map((q) => q.text);
+  if (btn.disabled) return;
   btn.disabled = true; btn.textContent = "Translating…";
   note.classList.remove("error"); note.textContent = "Asking Sarvam to translate…";
   try {
-    let r;
-    try { r = await fetch("/api/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lines, target }) }); }
-    catch { throw new Error("Could not reach the server, so the questions stay in English."); }
-    const body = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Translation failed, so the questions stay in English.");
+    const body = await postJSON("/api/translate", { lines, target });
     qs.forEach((q, i) => (boxes[i].value = body.lines[i]));
     msgText = { ...MSG[target] };  // fixed, hand-written greeting and sign-off
     note.innerHTML = `<b>AI translation into ${esc(body.language)}.</b> Please review before sending. The client's quoted words are kept as they wrote them.`
       + (body.kept_english ? ` ${body.kept_english} line${body.kept_english > 1 ? "s" : ""} stayed in English because the quoted words could not be kept safely.` : "");
   } catch (ex) {
     // never leave a half-trusted or older translation on screen: go back to English
-    restoreEnglish(qs, ex.message);
+    restoreEnglish(qs, /English/.test(ex.message) ? ex.message : ex.message + " The questions stay in English.");
     note.classList.add("error");
   } finally {
     btn.disabled = false; btn.textContent = "Translate questions";
@@ -279,12 +296,11 @@ function renderCompareIntro() {
 
 async function runCompare() {
   const out = $("#cmpOut"), btn = $("#runCompare");
+  if (btn.disabled) return;
   btn.disabled = true; btn.textContent = "Asking a plain AI…";
   out.innerHTML = `<div class="spinner small" aria-hidden="true"></div>`;
   try {
-    const r = await fetch("/api/compare", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: lastRequest.text }) });
-    const c = await r.json();
-    if (!r.ok) throw new Error(c.detail || "Comparison failed.");
+    const c = await postJSON("/api/compare", { text: lastRequest.text });
     if (!c.available) { out.innerHTML = `<p class="notice">${esc(c.message)}</p>`; return; }
     const label = { not_in_request: "Not in the request", partly: "Partly in the request", supported: "In the request" };
     const left = c.statements.map((st) => `<li class="cmp ${st.verdict}"><span class="tag">${label[st.verdict]}</span>
