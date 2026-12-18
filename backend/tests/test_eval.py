@@ -32,3 +32,13 @@ def test_vague_terms_match_when_one_contains_the_other():
 def test_ratio_and_fraction_handle_zero():
     assert run_eval.ratio(0, 0) == "n/a" and run_eval.frac(0, 0) == "-"
     assert run_eval.ratio(1, 4) == "0.25" and run_eval.frac(1, 4) == "1/4"
+
+
+def test_set_option_picks_the_file_and_rejects_paths():
+    import pytest
+    assert run_eval.set_path(["run_eval.py"]).name == "testset.json"
+    assert run_eval.set_path(["run_eval.py", "--set", "heldout"]).name == "heldout.json"
+    with pytest.raises(SystemExit):
+        run_eval.set_path(["run_eval.py", "--set", "../backend/.env"])
+    with pytest.raises(SystemExit):
+        run_eval.set_path(["run_eval.py", "--set", "nosuchset"])

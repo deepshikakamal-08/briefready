@@ -4,6 +4,7 @@ Usage (from the repo root):
     python eval/run_eval.py                           # real AI (needs backend/.env)
     python eval/run_eval.py --rules                   # rule-only mode, no API calls
     python eval/run_eval.py --rules --label "Before fixes"
+    python eval/run_eval.py --set heldout --label "Held-out"   # eval/heldout.json
 
 Each run is printed and APPENDED to eval/results.md with the date, mode and model.
 
@@ -87,10 +88,22 @@ def model_name(rules_only: bool, providers: set) -> str:
     return ", ".join(names) or "none (AI unavailable, fell back to rules)"
 
 
+def set_path(argv: list[str]) -> Path:
+    """--set NAME reads eval/NAME.json (default: testset). Only plain names, no paths."""
+    name = argv[argv.index("--set") + 1] if "--set" in argv else "testset"
+    if not name.replace("_", "").replace("-", "").isalnum():
+        raise SystemExit(f"--set takes a plain name like 'heldout', got {name!r}")
+    path = ROOT / "eval" / f"{name}.json"
+    if not path.exists():
+        raise SystemExit(f"No such test set: eval/{name}.json")
+    return path
+
+
 def main():
     rules_only = "--rules" in sys.argv
     label = sys.argv[sys.argv.index("--label") + 1] if "--label" in sys.argv else ""
-    data = json.loads((ROOT / "eval" / "testset.json").read_text(encoding="utf-8"))
+    path = set_path(sys.argv)
+    data = json.loads(path.read_text(encoding="utf-8"))
 
     rows, providers, modes = [], set(), []
     total = {c: {"tp": 0, "pred": 0, "gold": 0} for c in CLASSES}
@@ -129,7 +142,7 @@ def main():
     lines = [
         title, "",
         f"- Model: {model}",
-        f"- Test set: {len(data['requests'])} team-written requests, {labelled} hand-labelled by the team",
+        f"- Test set: `eval/{path.name}`, {len(data['requests'])} team-written requests, {labelled} hand-labelled by the team",
     ]
     if fell_back:
         lines.append(f"- Note: {fell_back} request(s) fell back to rule-only mode during this AI run")
