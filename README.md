@@ -46,6 +46,7 @@ All three are done and live.
 - **Indian-language questions (improvement 3):** language detection, vague words in Tamil and Hindi script, translation with Sarvam Translate (`mayura:v1`) with checks in code.
 - **Clarity of use (from tester T2):** a "When to use it" section on the landing page with four situations.
 - **Robustness:** odd inputs, double clicks, refreshes, timeouts and a 390 px phone screen were tested and fixed where needed (see Robustness checks).
+- **Shorter-feeling first review (18 Dec):** while a review runs, the loading screen steps through what the server does (masking personal details, asking the AI, verifying quotes, building the brief and questions); the steps advance on a timer, with no percentages. The landing page and the app also send one background warm-up request (`GET /api/health`) when they open, so a server that has gone to sleep is starting up before the first review is sent. We did not measure the time saved.
 - **Smaller fixes:** the plain-AI comparison retries once and says so when the AI returns nothing; no vague "Could you clarify this?" question for items under Other.
 
 **Added beyond the plan:** client-reply loop (paste the client's answers and the brief updates), prompt-injection guard, live "Plain AI vs BriefReady" comparison, field-evidence check (a quote only fills a field it actually mentions), landing page with a 60-second judge tour.
