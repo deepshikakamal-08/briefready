@@ -130,5 +130,7 @@
 </section>
 </main>
 <footer class="foot muted small">BriefReady · Team Zero Downtime · <a href="https://github.com/deepshikakamal-08/briefready">Source on GitHub</a> · AI proposes, code decides.</footer>
+<!-- wake the server in the background so the first review is faster -->
+<script>fetch("/api/health").catch(() => {});</script>
 </body>
 </html>

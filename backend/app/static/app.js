@@ -43,6 +43,8 @@ EXAMPLES.forEach(([label, text]) => {
   b.onclick = () => { req.value = text; req.dispatchEvent(new Event("input")); req.focus(); };
   $("#exampleBtns").appendChild(b);
 });
+// Wake the server in the background so the first review doesn't wait for a cold start.
+fetch("/api/health").catch(() => {});
 fetch("/api/types").then((r) => r.json()).then((types) => {
   types.forEach((t) => { const o = document.createElement("option"); o.value = t.id; o.textContent = t.label; $("#ptype").appendChild(o); });
 }).catch(() => {});
