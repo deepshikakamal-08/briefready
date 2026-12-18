@@ -58,21 +58,36 @@ def check_statement(statement: str, request: str) -> dict:
     return {"verdict": verdict, "support": round(support, 2), "new_numbers": new_nums, "unmatched_words": missing[:6]}
 
 
-def compare(text: str, llm: Callable[[list[dict]], tuple[dict, str]] | None = None) -> dict:
-    masked, _ = redact(text.strip())
-    call = llm or (lambda msgs: chat_json(msgs))
-    try:
-        data, provider = call([{"role": "system", "content": PLAIN_PROMPT},
-                               {"role": "user", "content": masked}])
-    except LLMError:
-        return {"available": False, "message": "The AI service is unavailable right now, so the live comparison can't run."}
+NO_USABLE_BRIEF = "The plain AI didn't return a usable brief this time. Try Run again."
+
+
+def _statements(data, masked: str) -> list[dict]:
+    """Checked statements from the plain AI's JSON; a statement needs at least one real word ("..." is not one)."""
     rows = []
     for entry in data.get("brief", []) if isinstance(data, dict) else []:
         st = str(entry.get("statement", "")).strip() if isinstance(entry, dict) else str(entry).strip()
-        if not st:
+        if not _WORD.search(st):
             continue
         sec = str(entry.get("section", "")).strip() if isinstance(entry, dict) else ""
         rows.append({"section": sec, "statement": st, **check_statement(st, masked)})
+    return rows
+
+
+def compare(text: str, llm: Callable[[list[dict]], tuple[dict, str]] | None = None) -> dict:
+    masked, _ = redact(text.strip())
+    call = llm or (lambda msgs: chat_json(msgs))
+    messages = [{"role": "system", "content": PLAIN_PROMPT}, {"role": "user", "content": masked}]
+    rows, provider = [], None
+    for _ in range(2):  # an empty brief happens now and then: retry once before giving up
+        try:
+            data, provider = call(messages)
+        except LLMError:
+            return {"available": False, "message": "The AI service is unavailable right now, so the live comparison can't run."}
+        rows = _statements(data, masked)
+        if rows:
+            break
+    if not rows:
+        return {"available": False, "message": NO_USABLE_BRIEF}
     not_in = sum(r["verdict"] == "not_in_request" for r in rows)
     return {"available": True, "provider": provider, "statements": rows, "total": len(rows),
             "not_in_request": not_in, "partly": sum(r["verdict"] == "partly" for r in rows)}

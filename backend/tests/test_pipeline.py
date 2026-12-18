@@ -156,6 +156,24 @@ def test_comparison_unavailable_without_ai():
     assert compare(BAKERY, llm=broken)["available"] is False
 
 
+def test_comparison_retries_once_when_the_plain_ai_returns_nothing_usable():
+    from app.compare import compare, NO_USABLE_BRIEF
+    answers = [{"brief": []}, {"brief": [{"section": "Timeline", "statement": "Delivery in 2-3 weeks"}]}]
+    calls = []
+    def flaky(_m):
+        calls.append(1)
+        return answers[len(calls) - 1], "fake"
+    r = compare(BAKERY, llm=flaky)
+    assert len(calls) == 2 and r["available"] is True and r["total"] == 1   # second try worked
+
+    calls.clear()
+    empty = lambda _m: (calls.append(1) or ({"brief": [{"section": "", "statement": "..."}]}, "fake"))
+    r = compare(BAKERY, llm=empty)
+    assert len(calls) == 2                                                   # retried once, then gave up
+    assert r["available"] is False and r["message"] == NO_USABLE_BRIEF        # no "0 of 0"
+    assert "total" not in r
+
+
 def test_field_needs_evidence_in_quote():
     items = [{"field": "pages", "value": "A website for a bakery", "status": "confirmed", "quote": "website for my bakery"}]
     r = review(BAKERY, llm=fake_llm(items))
