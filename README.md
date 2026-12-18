@@ -73,7 +73,7 @@ Limitations: 3 testers, recruited from our own network; feedback was informal (W
 
 **Test set:** 12 requests, all written and hand-labelled by our team (`eval/testset.json`): the 6 English requests from the Round 1 baseline, plus 6 added in Round 3 (2 Tanglish, 1 Hinglish, 1 Tamil script, 2 English). For each request, every checklist field of its project type is labelled Confirmed, Unclear or Missing from the request text only, and the vague phrases are listed. `eval/run_eval.py` compares BriefReady's output with these labels; precision and recall are micro-averaged over all fields. Full per-request tables: `eval/results.md`.
 
-| Metric | Rules only, before | Rules only, after | AI, before | AI, after | Held-out, AI after | AI after, + AI vague detection | Held-out, + AI vague detection |
+| Metric | Rules only, before | Rules only, after | AI, before | AI, after | Held-out, AI after | Tried and reverted (18 Dec): AI after, + AI vague detection | Tried and reverted (18 Dec): Held-out, + AI vague detection |
 |---|---|---|---|---|---|---|---|
 | Confirmed precision | 1.00 (2/2) | 1.00 (3/3) | 0.92 (23/25) | 0.96 (27/28) | 0.88 (15/17) | 0.96 (25/26) | 0.89 (17/19) |
 | Confirmed recall | 0.06 (2/34) | 0.09 (3/34) | 0.68 (23/34) | 0.79 (27/34) | 0.68 (15/22) | 0.74 (25/34) | 0.77 (17/22) |
@@ -95,7 +95,7 @@ AI runs: Sarvam `sarvam-105b`, temperature 0, one run each (17 Dec 2026; held-ou
 
 **Held-out check.** To see how optimistic the tuned numbers are, we wrote 6 new requests after the fixes (`eval/heldout.json`: 2 Tanglish, 1 Hinglish, 2 English, 1 Tamil script), labelled them the same way, and ran them once with the real AI. No rules were changed after seeing the results. Confirmed fields held up (precision 0.88, recall 0.68). Unclear fields and vague words did not: Unclear recall was 0.29 and vague-term recall 0.17, because phrases such as "trustworthy", "calm", "emotional feel" and "print-ready" are not in our vague-word list. In one request (Hinglish wedding video) no field was confirmed, and the verifier rejected one AI suggestion whose quote was not in the request. The held-out requests were written by the same team member who made the fixes, so they are not fully independent.
 
-**AI vague detection (added after the held-out check).** The weakest number was held-out vague-term recall, so the AI now also proposes vague phrases, and code keeps one only if it is found in the request (the same check as for quotes). The prompt's examples were the ones already in it, nothing from the held-out set, and no labels or rules were changed after seeing the results. Both sets were run once more (last two columns). On the held-out set, vague-term recall rose from 0.17 to 0.67 and Confirmed recall from 0.68 to 0.77; Unclear recall stayed at 0.29, and Unclear precision fell from 1.00 to 0.67 (one extra wrong Unclear field). On the main set the AI flags more phrases as vague than our labels do: Unclear precision fell from 0.87 to 0.60, and because a vague phrase makes an overlapping item Unclear, Confirmed recall fell from 0.79 to 0.74 and Missing recall from 0.96 to 0.91. We kept it: it catches much more real vague wording, at the cost of some extra "is vague" flags, which mean extra questions to the client.
+**Tried and reverted (18 Dec): AI vague detection.** Because held-out vague-term recall was our weakest number, we tried letting the AI also propose vague phrases, with code keeping one only if it was found in the request. The prompt used only its existing examples, nothing from the held-out set, and nothing was tuned after the runs (last two columns). Before running, we set the rule to revert if any held-out metric got worse. Held-out Unclear precision fell from 1.00 to 0.67 and main-set Unclear precision from 0.87 to 0.60, although held-out vague-term recall rose from 0.17 to 0.67. So we reverted it; the live product does not include it. Full runs: `eval/results.md`.
 
 **Caveats.** The fixes were tuned on the 12 test-set requests, so the "after" numbers on that set are optimistic; the held-out column is the fairer estimate. The set is small and team-written, and each AI run is a single run, so small differences can come from run-to-run variation. Remaining known errors include vague words missing from our list (for example "colourful ah", "friendly").
 
@@ -277,7 +277,7 @@ Alternative: Render, using `render.yaml` (New → Blueprint).
 
 ## Known limitations
 - **AI answers vary between runs.** The same request can give slightly different labels on two runs; our accuracy numbers come from single runs. Every item shows its source quote so the user can check it.
-- **Vague detection trades precision for recall.** With AI vague detection, held-out vague-term recall is 0.67, but the AI also flags phrases our labels count as clear (main-set Unclear precision 0.60), and held-out Unclear recall is still low (0.29).
+- **Held-out Unclear and vague-term recall are low** (0.29 and 0.17 on 6 held-out requests). Vague wording is caught by a fixed word list, so new phrasings such as "trustworthy" or "calm" are often missed. Letting the AI propose vague phrases raised that recall but also flagged clear phrases, so we reverted it (see Measured accuracy).
 - **The plain-AI comparison is a heuristic.** It checks word and number overlap, so it can mark a reworded but correct statement as "Not in the request". BriefReady's own brief uses exact quote verification.
 - **Translation quality varies.** Translations are labelled as AI output to review before sending; if a line can't be translated safely it stays in English.
 - **Text only.** No voice notes, images or files.
@@ -285,7 +285,7 @@ Alternative: Render, using `render.yaml` (New → Blueprint).
 - The test sets are small and written by our team.
 
 ## Roadmap
-1. **Fewer false vague flags:** study which AI vague phrases our labels disagree with, and only let an AI vague phrase override a confirmed fact when the rules agree; measure on a new held-out set.
+1. **Wider vague-word coverage without false flags:** retry AI-proposed vague phrases with stricter limits (for example, never letting one override a confirmed fact), and keep it only if no held-out metric gets worse on a new held-out set.
 2. **Independent evaluation:** a test set written and labelled by people outside the team, with several runs per request to measure run-to-run variation.
 3. **Voice notes:** accept a recorded voice note and transcribe it with Sarvam's speech-to-text before the review, since many clients send voice notes in Tamil or Hindi.
 4. **A better comparison check:** match each plain-AI statement to the request at the phrase level instead of word overlap.
