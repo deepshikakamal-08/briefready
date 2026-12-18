@@ -8,7 +8,7 @@ from .llm import LLMError, extract
 from .questions import build_questions
 from .redact import redact
 from .rules import find_explicit_dates, find_injection, find_vague_terms
-from .verifier import verify, verify_vague_phrases
+from .verifier import verify
 
 MAX_CHARS = 5000
 MIN_CHARS = 10
@@ -71,7 +71,6 @@ def review(text: str, project_type: str | None = None,
         data, provider = llm(masked)
         raw_items = data.get("items", [])
         model_type = data.get("project_type")
-        vague = verify_vague_phrases(masked, data.get("vague_phrases"), vague)
     except LLMError:
         mode = "rule_only"
         notice = ("The AI service is unavailable right now, so this is a limited review from our rules: "
