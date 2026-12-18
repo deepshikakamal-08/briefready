@@ -163,13 +163,25 @@ function renderBrief() {
 }
 
 const LANGS = [["en", "English"], ["ta", "Tamil"], ["hi", "Hindi"], ["tanglish", "Tanglish"], ["hinglish", "Hinglish"]];
-const MSG_EN = { hi: "Hi! Before we start, could you confirm a few things?", thanks: "Thanks!",
-  mailHi: "Hello,", mailIntro: "Thank you for the project details. Before we begin, could you please confirm the following:", mailBye: "Best regards" };
-let msgText = { ...MSG_EN };
+// Greeting and sign-off lines are hand-written per language, never machine-translated.
+// Only the questions go through the Translate API.
+const MSG = {
+  en: { hi: "Hi! Before we start, could you confirm a few things?", thanks: "Thanks!", mailHi: "Hello,",
+    mailIntro: "Thank you for the project details. Before we begin, could you please confirm the following:", mailBye: "Best regards" },
+  tanglish: { hi: "Hi! Start pannradhuku munnadi, sila vishayangal confirm pannunga.", thanks: "Thanks!", mailHi: "Vanakkam,",
+    mailIntro: "Project details-ku nandri. Start pannradhuku munnadi, idhai confirm pannunga:", mailBye: "Nandri" },
+  hinglish: { hi: "Hi! Shuru karne se pehle, kuch cheezein confirm kar dijiye.", thanks: "Thanks!", mailHi: "Namaste,",
+    mailIntro: "Project details ke liye dhanyavaad. Shuru karne se pehle, kripya yeh confirm kar dijiye:", mailBye: "Dhanyavaad" },
+  ta: { hi: "வணக்கம்! தொடங்குவதற்கு முன், சில விஷயங்களை உறுதிப்படுத்துங்கள்.", thanks: "நன்றி!", mailHi: "வணக்கம்,",
+    mailIntro: "திட்ட விவரங்களுக்கு நன்றி. தொடங்குவதற்கு முன், இவற்றை உறுதிப்படுத்துங்கள்:", mailBye: "நன்றி" },
+  hi: { hi: "नमस्ते! शुरू करने से पहले, कृपया कुछ बातें कन्फर्म कर दीजिए।", thanks: "धन्यवाद!", mailHi: "नमस्ते,",
+    mailIntro: "प्रोजेक्ट की जानकारी के लिए धन्यवाद। शुरू करने से पहले, कृपया ये कन्फर्म कर दीजिए:", mailBye: "धन्यवाद" },
+};
+let msgText = { ...MSG.en };
 
 function renderQuestions() {
   const qs = data.questions;
-  msgText = { ...MSG_EN };
+  msgText = { ...MSG.en };
   const det = (data.language && data.language.code) || "en";
   const opts = LANGS.map(([c, l]) => `<option value="${c}" ${c === det ? "selected" : ""}>${l}${c === det ? " (detected)" : ""}</option>`).join("");
   let h = `<div class="langRow"><label for="qLang">Client's language</label><select id="qLang">${opts}</select>
@@ -202,7 +214,7 @@ function renderQuestions() {
 
 function restoreEnglish(qs, message) {
   qs.forEach((q) => (document.querySelector(`textarea[data-q="${q.id}"]`).value = q.text));
-  msgText = { ...MSG_EN };
+  msgText = { ...MSG.en };
   const note = $("#trNote"); note.classList.remove("error"); note.textContent = message;
 }
 
@@ -210,8 +222,11 @@ async function translateQuestions(qs) {
   const target = $("#qLang").value, btn = $("#doTranslate"), note = $("#trNote");
   if (target === "en") { restoreEnglish(qs, "Questions are back in English."); return; }
   const boxes = qs.map((q) => document.querySelector(`textarea[data-q="${q.id}"]`));
-  const keys = Object.keys(MSG_EN);
-  const lines = [...qs.map((q) => q.text), ...keys.map((k) => MSG_EN[k])];
+  if (!qs.length) {  // nothing to translate: only switch the greeting
+    msgText = { ...MSG[target] }; note.classList.remove("error");
+    note.textContent = "No questions to translate. The greeting and sign-off are now in the chosen language."; return;
+  }
+  const lines = qs.map((q) => q.text);
   btn.disabled = true; btn.textContent = "Translating…";
   note.classList.remove("error"); note.textContent = "Asking Sarvam to translate…";
   try {
@@ -221,7 +236,7 @@ async function translateQuestions(qs) {
     const body = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Translation failed, so the questions stay in English.");
     qs.forEach((q, i) => (boxes[i].value = body.lines[i]));
-    keys.forEach((k, j) => (msgText[k] = body.lines[qs.length + j]));
+    msgText = { ...MSG[target] };  // fixed, hand-written greeting and sign-off
     note.innerHTML = `<b>AI translation into ${esc(body.language)}.</b> Please review before sending. The client's quoted words are kept as they wrote them.`
       + (body.kept_english ? ` ${body.kept_english} line${body.kept_english > 1 ? "s" : ""} stayed in English because the quoted words could not be kept safely.` : "");
   } catch (ex) {
