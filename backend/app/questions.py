@@ -12,6 +12,8 @@ def build_questions(ptype: str, items: list[dict], missing: list[dict]) -> list[
     for it in items:
         if it["status"] != "unclear" or it["field"] in by_field:
             continue
+        if it["field"] == "other":
+            continue  # no checklist field to ask about, so the only possible question is a vague "Could you clarify this?"
         if any(o["field"] == it["field"] and o["status"] == "confirmed" for o in items):
             continue  # already answered elsewhere in the request
         label, base_q, risk = fields.get(it["field"], (it["field_label"], "Could you clarify this?", 1))

@@ -374,3 +374,12 @@ def test_fix4_short_weekday_names_need_a_preposition():
     assert find_explicit_dates("topics: ingredients and sun care, mon amour") == []
     assert [d["text"] for d in find_explicit_dates("Deliver by Sat please")] == ["by Sat"]
     assert [d["text"] for d in find_explicit_dates("Need it by Friday")] == ["by Friday"]
+
+
+def test_no_vague_clarify_question_for_unclear_items_in_other():
+    items = [{"field": "other", "value": "A simple website", "status": "unclear", "quote": "oru simple ah website venum"}]
+    r = review("Bro en shop ku oru simple ah website venum, seekiram mudichidunga", llm=fake_llm(items))
+    assert any(it["field"] == "other" and it["status"] == "unclear" for it in r["items"])   # still shown in the review
+    assert all(q["field"] != "other" for q in r["questions"])
+    assert not any("Could you clarify this?" in q["text"] for q in r["questions"])
+    assert any("seekiram" in q["text"] for q in r["questions"])                              # other vague words still asked
