@@ -66,14 +66,18 @@ async function runReview(payload, tab = "review") {
   if (busy) return;
   busy = true; $("#go").disabled = true;
   show("loading");
-  const slow = setTimeout(() => ($("#loadMsg").textContent = "Still working… the AI can take up to a minute on a slow connection."), 6000);
+  // The steps the server really runs, shown on a timer (the server does not report progress while it works).
+  const steps = [[0, "Masking personal details…"], [700, "Asking the AI to extract requirements…"],
+    [7000, "Verifying every quote against the request…"], [11000, "Building your brief and questions…"],
+    [20000, "Still working… the AI can take up to a minute on a slow connection."]];
+  const timers = steps.map(([ms, msg]) => setTimeout(() => ($("#loadMsg").textContent = msg), ms));
   try {
     data = await postJSON("/api/review", payload);
     renderAll(tab);
     show("reviewView");
   } finally {
     busy = false; $("#go").disabled = false;
-    clearTimeout(slow); $("#loadMsg").textContent = "Reading the request…";
+    timers.forEach(clearTimeout); $("#loadMsg").textContent = "Masking personal details…";
   }
 }
 $("#back").onclick = () => { show("pasteView"); req.focus(); };
