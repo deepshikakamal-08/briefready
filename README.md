@@ -64,19 +64,19 @@ Limitations: 3 testers, recruited from our own network; feedback was informal (W
 
 **Test set:** 12 requests, all written and hand-labelled by our team (`eval/testset.json`): the 6 English requests from the Round 1 baseline, plus 6 added in Round 3 (2 Tanglish, 1 Hinglish, 1 Tamil script, 2 English). For each request, every checklist field of its project type is labelled Confirmed, Unclear or Missing from the request text only, and the vague phrases are listed. `eval/run_eval.py` compares BriefReady's output with these labels; precision and recall are micro-averaged over all fields. Full per-request tables: `eval/results.md`.
 
-| Metric | Rules only, before | Rules only, after | AI, before | AI, after |
-|---|---|---|---|---|
-| Confirmed precision | 1.00 (2/2) | 1.00 (3/3) | 0.92 (23/25) | 0.96 (27/28) |
-| Confirmed recall | 0.06 (2/34) | 0.09 (3/34) | 0.68 (23/34) | 0.79 (27/34) |
-| Unclear precision | 0.61 (11/18) | 0.93 (13/14) | 0.62 (10/16) | 0.87 (13/15) |
-| Unclear recall | 0.69 (11/16) | 0.81 (13/16) | 0.62 (10/16) | 0.81 (13/16) |
-| Missing precision | 0.63 (55/87) | 0.62 (56/90) | 0.82 (54/66) | 0.86 (55/64) |
-| Missing recall | 0.96 (55/57) | 0.98 (56/57) | 0.95 (54/57) | 0.96 (55/57) |
-| Vague-term recall | 0.92 (22/24) | 0.92 (22/24) | 0.92 (22/24) | 0.92 (22/24) |
-| Project type correct | 11/12 | 12/12 | 12/12 | 12/12 |
-| AI suggestions rejected by the verifier | no AI calls | no AI calls | 0 | 0 |
+| Metric | Rules only, before | Rules only, after | AI, before | AI, after | Held-out, AI after |
+|---|---|---|---|---|---|
+| Confirmed precision | 1.00 (2/2) | 1.00 (3/3) | 0.92 (23/25) | 0.96 (27/28) | 0.88 (15/17) |
+| Confirmed recall | 0.06 (2/34) | 0.09 (3/34) | 0.68 (23/34) | 0.79 (27/34) | 0.68 (15/22) |
+| Unclear precision | 0.61 (11/18) | 0.93 (13/14) | 0.62 (10/16) | 0.87 (13/15) | 1.00 (2/2) |
+| Unclear recall | 0.69 (11/16) | 0.81 (13/16) | 0.62 (10/16) | 0.81 (13/16) | 0.29 (2/7) |
+| Missing precision | 0.63 (55/87) | 0.62 (56/90) | 0.82 (54/66) | 0.86 (55/64) | 0.71 (24/34) |
+| Missing recall | 0.96 (55/57) | 0.98 (56/57) | 0.95 (54/57) | 0.96 (55/57) | 1.00 (24/24) |
+| Vague-term recall | 0.92 (22/24) | 0.92 (22/24) | 0.92 (22/24) | 0.92 (22/24) | 0.17 (1/6) |
+| Project type correct | 11/12 | 12/12 | 12/12 | 12/12 | 6/6 |
+| AI suggestions rejected by the verifier | no AI calls | no AI calls | 0 | 0 | 1 |
 
-AI runs: Sarvam `sarvam-105b`, temperature 0, one run each, 17 Dec 2026. "Rules only" is the fallback mode with no AI: it can confirm only explicit dates, so its low Confirmed recall is expected.
+AI runs: Sarvam `sarvam-105b`, temperature 0, one run each (17 Dec 2026; held-out 18 Dec 2026). "Rules only" is the fallback mode with no AI: it can confirm only explicit dates, so its low Confirmed recall is expected.
 
 **What changed between before and after** (found by reading the errors in the "before" runs):
 1. Vague words are judged in context: "around Rs 25,000" is a stated budget, "next month 10th" is a date, and a question like "how long will it take?" leaves the deadline Missing instead of Unclear.
@@ -84,7 +84,9 @@ AI runs: Sarvam `sarvam-105b`, temperature 0, one run each, 17 Dec 2026. "Rules 
 3. Project type is detected from Tamil-script and Hindi-script words, not only English keywords.
 4. Short day names count as dates only after "by", "on" or similar ("sun care" is not a deadline).
 
-**Caveats.** The fixes were tuned on these same 12 requests, so the "after" numbers are optimistic. The set is small and team-written, and each AI run is a single run, so small differences can come from run-to-run variation. Remaining known errors include vague words missing from our list (for example "colourful ah", "friendly").
+**Held-out check.** To see how optimistic the tuned numbers are, we wrote 6 new requests after the fixes (`eval/heldout.json`: 2 Tanglish, 1 Hinglish, 2 English, 1 Tamil script), labelled them the same way, and ran them once with the real AI. No rules were changed after seeing the results. Confirmed fields held up (precision 0.88, recall 0.68). Unclear fields and vague words did not: Unclear recall was 0.29 and vague-term recall 0.17, because phrases such as "trustworthy", "calm", "emotional feel" and "print-ready" are not in our vague-word list. In one request (Hinglish wedding video) no field was confirmed, and the verifier rejected one AI suggestion whose quote was not in the request. The held-out requests were written by the same team member who made the fixes, so they are not fully independent.
+
+**Caveats.** The fixes were tuned on the 12 test-set requests, so the "after" numbers on that set are optimistic; the held-out column is the fairer estimate. The set is small and team-written, and each AI run is a single run, so small differences can come from run-to-run variation. Remaining known errors include vague words missing from our list (for example "colourful ah", "friendly").
 
 ## What it does
 
@@ -175,6 +177,7 @@ Alternative: Render, using `render.yaml` (New → Blueprint).
 ## Known limitations
 - Text only (no voice notes or images).
 - Labels can occasionally be wrong; every item shows its source quote so the user can check.
+- Vague wording is caught by a fixed word list, so new phrasings are often missed (vague-term recall 0.17 on our 6 held-out requests).
 - Rule-only mode cannot confirm features; it flags vague words, explicit dates and missing decisions.
 
 ## AI assistance disclosure
