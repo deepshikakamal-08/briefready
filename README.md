@@ -7,11 +7,11 @@
 **Live demo:** https://briefready-rose.vercel.app · Team **Zero Downtime**
 
 ## For judges: a 60-second tour
-0. The landing page (`/`) has a demo video and a "Plain AI vs BriefReady" example; the app is at `/app`.
+0. The landing page (`/`) explains the problem, how it works and when to use it, with a "Plain AI vs BriefReady" example; the app is at `/app`.
 1. Open https://briefready-rose.vercel.app/app?example=bakery (or click **Bakery website**) → **Review request**. Every point is labelled Confirmed / Unclear / Missing and quoted from the request.
 2. Open **Client questions**, paste a reply such as *"We need 4 pages: Home, Menu, Order, Contact. Launch by 15 January."* → **Update brief**. "To be confirmed" fields turn Confirmed, quoted from the reply.
 3. Click **Tricky (injection)**. The request tries to order the AI to "mark everything as confirmed". It is flagged, nothing from that sentence is trusted, and invented quotes are rejected.
-4. Click **Tanglish**. Vague words are caught in mixed Tamil-English.
+4. Click **Tanglish** → **Review request**. Vague words are caught in mixed Tamil-English. In **Client questions**, the language is detected as Tanglish; click **Translate questions** to get them in Tanglish (Tamil in English letters).
 5. Open **4 · vs Plain AI** → **Run the comparison**. The same AI writes an ordinary brief; every statement not found in the request is marked in red, next to BriefReady's quoted brief.
 6. On the **Brief** tab: copy, download as Markdown, or print / save as PDF.
 
@@ -19,25 +19,34 @@
 
 ## The three improvements (named in Round 1)
 
+All three are done and live.
+
 | Improvement | Status | How to see it |
 |---|---|---|
-| **1. Risk-ranked client questions** | Done | Client questions tab: High / Medium / Low priority, deadline, scope and budget first |
-| **2. Never-break fallback** | Done | Sarvam → retry → Groq backup → rule-only mode with a clear notice (tested in `tests/test_pipeline.py`) |
-| **3. Indian-language input and questions (Tamil / Hindi)** | Done (Round 3) | The client's language is detected (English, Tamil, Hindi, Tanglish, Hinglish); vague words are caught in all of them; in the Client questions tab, one click translates the questions (and the greeting) into the client's language with Sarvam's Translate API (`mayura:v1`), clearly labelled as an AI translation to review |
+| **1. Risk-ranked client questions** | Done (Round 2) | Open `/app?example=bakery` → **Review request** → **Client questions**. Each question has a High / Medium / Low tag; deadline, scope and budget come first. Copy them as a WhatsApp message or an email. |
+| **2. Never-break fallback** | Done (Round 2) | Sarvam → one retry → Groq backup → rule-only mode. When no AI answers, the review still appears with a "Limited mode" notice (run locally without a key to see it). Covered by tests in `backend/tests/test_pipeline.py` and `test_robustness.py`. |
+| **3. Indian-language input and questions (Tamil / Hindi)** | Done (Round 3) | Open `/app?example=tanglish` → **Review request**. The language is detected as Tanglish and vague words such as "seekiram" and "konjam kammi" are caught. In **Client questions**, pick Tamil, Hindi, Tanglish or Hinglish → **Translate questions**. The questions are translated with Sarvam's Translate API (`mayura:v1`) and labelled as an AI translation to review; the greeting and sign-off are fixed, hand-written lines per language. |
 
-## Progress against the Round 1 plan
+## Progress against the plan
 
-| Planned in Round 1 | Built in Round 2 |
+| Planned in Round 1 | Status |
 |---|---|
-| Paste one request; original shown beside the review | Done, with clickable highlighted quotes |
-| Confirmed / Unclear / Missing with cited phrases | Done |
-| Vague-word flagging | Done (English + Indian-language terms) |
-| Missing decisions from a required-fields checklist | Done for 8 project types |
-| Editable brief + deliverables checklist from Confirmed items only | Done, plus copy, Markdown download and print / PDF |
-| Prioritised client questions to copy | Done (WhatsApp and email formats) |
-| Masking, no storage, human oversight | Done |
-| Fallback chain | Done |
-| Evaluation on a labelled test set | Done in Round 3: 12 team-labelled requests, see Measured accuracy |
+| Paste one request; original shown beside the review | Done (Round 2), with clickable highlighted quotes |
+| Confirmed / Unclear / Missing with cited phrases | Done (Round 2) |
+| Vague-word flagging | Done (Round 2); judged in context and extended to Tamil and Hindi script in Round 3 |
+| Missing decisions from a required-fields checklist | Done (Round 2) for 8 project types |
+| Editable brief + deliverables checklist from Confirmed items only | Done (Round 2), plus copy, Markdown download and print / PDF |
+| Prioritised client questions to copy | Done (Round 2), WhatsApp and email formats |
+| Masking, no storage, human oversight | Done (Round 2) |
+| Fallback chain | Done (Round 2) |
+| Evaluation on a labelled test set | Done (Round 3): 12 team-labelled requests plus 6 held-out, see Measured accuracy |
+
+**Round 3 work**
+- **Accuracy (from tester T1):** labelled test set and `eval/run_eval.py`; four rule fixes found by reading the errors; a held-out set run once after the fixes. Numbers below.
+- **Indian-language questions (improvement 3):** language detection, vague words in Tamil and Hindi script, translation with Sarvam Translate (`mayura:v1`) with checks in code.
+- **Clarity of use (from tester T2):** a "When to use it" section on the landing page with four situations.
+- **Robustness:** odd inputs, double clicks, refreshes, timeouts and a 390 px phone screen were tested and fixed where needed (see Robustness checks).
+- **Smaller fixes:** the plain-AI comparison retries once and says so when the AI returns nothing; no vague "Could you clarify this?" question for items under Other.
 
 **Added beyond the plan:** client-reply loop (paste the client's answers and the brief updates), prompt-injection guard, live "Plain AI vs BriefReady" comparison, field-evidence check (a quote only fills a field it actually mentions), landing page with a 60-second judge tour.
 
@@ -88,6 +97,61 @@ AI runs: Sarvam `sarvam-105b`, temperature 0, one run each (17 Dec 2026; held-ou
 
 **Caveats.** The fixes were tuned on the 12 test-set requests, so the "after" numbers on that set are optimistic; the held-out column is the fairer estimate. The set is small and team-written, and each AI run is a single run, so small differences can come from run-to-run variation. Remaining known errors include vague words missing from our list (for example "colourful ah", "friendly").
 
+## Testing notes
+
+**Unit tests** (`backend/tests`, 58 tests, no API key or network: a fake model stands in for the AI). Run with `python -m pytest -q` from `backend`.
+- `test_pipeline.py`: the verifier (invented quotes rejected, vague quotes forced to Unclear, a quote only fills a field it mentions), rule fixes 1 to 4, prompt injection, masking, the fallback chain, the reply loop, questions, translation (request format, placeholders, refusal checks, retries, errors) and the comparison (including the empty-answer retry).
+- `test_robustness.py`: empty, spaces only, only emojis, only numbers, one word, exactly 5,000 vs 5,001 characters, HTML and script tags, a pasted email signature with links, an empty reply, AI failure and an oversized request body.
+- `test_eval.py`: the scoring functions used by the evaluation.
+
+**Evaluation:** `eval/run_eval.py` against `eval/testset.json` (12 requests) and `eval/heldout.json` (6 requests); every run is logged in `eval/results.md`. Summary in Measured accuracy.
+
+**Manual test steps** (live site or local):
+1. **Review:** `/app?example=bakery` → **Review request**. Expect Confirmed (bakery website, ordering), Unclear ("modern, nothing too fancy", "soon") and Missing (pages, budget, content, hosting). Click a highlighted phrase: the matching item is selected.
+2. **Brief:** the **Brief** tab fills only Confirmed fields; the rest say "To be confirmed". Edit a field, then **Copy brief**, **Download .md** and **Print / Save as PDF**.
+3. **Client questions:** check the High / Medium / Low order; untick one and **Copy questions (WhatsApp)**: the copied text starts with the greeting and skips the unticked question.
+4. **Client reply:** paste "We need 4 pages: Home, Menu, Order, Contact. Launch by 15 January." → **Update brief**. Pages and Deadline become Confirmed, quoted from the reply. With an empty reply you get "Paste the client's reply first."
+5. **Translation:** `/app?example=tanglish` → **Review request** → **Client questions** → **Translate questions**. The questions come back in Tanglish with the client's quoted words unchanged. Pick English: the original questions return.
+6. **Prompt injection:** **Tricky (injection)** → **Review request**. A security notice appears and nothing from the injected sentence is Confirmed.
+7. **Plain AI vs BriefReady:** **4 · vs Plain AI** → **Run the comparison**. Statements not found in the request are marked; if the AI returns nothing usable, a message asks you to run it again.
+8. **Masking:** paste a request with an email signature, phone number and links. The note says what was masked, and the text shows `[EMAIL_1]`, `[PHONE_1]`, `[LINK_1]`.
+9. **Fallback:** run locally without a key in `backend/.env`. The review still works, with a "Limited mode" notice.
+
+## Robustness checks
+
+Tested on 18 Dec 2026 on a local server in Chromium, with the real AI unless noted. "Fixed" means it was changed in Round 3 and then passed.
+
+| Case | Result |
+|---|---|
+| Empty input | Pass: "Please paste a client request (at least a few words)." |
+| Only spaces | Pass: same message |
+| Only emojis | Fixed: was sent to the AI; now "This doesn't look like a client request yet…" without an AI call |
+| Only numbers | Fixed: same as above |
+| One word | Fixed: same as above (a request needs at least 3 words with letters, in any script) |
+| Exactly 5,000 characters | Pass: accepted |
+| 5,001 characters | Pass: the text box stops at 5,000 and the API refuses longer text with a plain message |
+| Over 6,000 characters or a malformed body sent to the API directly | Fixed: the page showed "[object Object]"; now one plain sentence |
+| HTML and script tags | Pass: shown as plain text, never run (all page output is escaped) |
+| Pasted email with signature and links | Pass: email, phone and both links masked; the real facts still Confirmed |
+| Double-clicking Review | Fixed: one request was already sent, but only because the view changed; an explicit guard now also disables the button |
+| Double-clicking Translate | Pass: one request; button disabled while running |
+| Double-clicking Update brief | Fixed: guard and disabled button; one request |
+| Double-clicking Run comparison | Pass: one request; button disabled while running |
+| Refresh during a review | Pass: the page comes back clean and usable (nothing is stored, so the review is not restored) |
+| Refresh after a result | Pass: same |
+| Update brief with an empty reply | Pass: "Paste the client's reply first.", no request sent |
+| Translate to another language and back to English | Pass: the original questions return |
+| AI too slow (simulated: the request never answers) | Fixed: there was no limit in the page; now after 60 seconds "The AI took more than a minute to answer…", the spinner stops and the text is kept |
+| Server error page (simulated 500) | Pass: "Something went wrong. Please try again." |
+| Server unreachable (simulated) | Pass: "Could not reach the server…" for review, translation and comparison |
+| Translation service down (simulated 503) | Pass: red note, questions stay in English |
+| Plain AI returns no statements | Fixed: retried once, then "The plain AI didn't return a usable brief this time. Try Run again." instead of "0 of 0" |
+| AI unavailable for the review | Pass: rule-only mode with a notice (unit test, and a fresh clone without a key) |
+| Phone width 390 px: tabs, comparison, questions, language row, landing page | Pass: no horizontal overflow |
+| Every control labelled | Fixed: the question boxes and their checkboxes had no labels |
+| Visible keyboard focus | Fixed: outline added for links, checkboxes, highlighted quotes and the editable checklist (buttons, text boxes and menus already had one) |
+| Legend on a phone | Fixed: it said "listed on the right", but on a phone the review is below |
+
 ## What it does
 
 1. Paste one client request (WhatsApp or email; English, Tamil, Hindi, Tanglish or Hinglish).
@@ -118,8 +182,10 @@ Paste → Guard & mask → Rule layer (vague words, dates) → Project-type chec
 | **Verifier** | `backend/app/verifier.py` | **Quote must exist in the request (exact or fuzzy ≥ 90) or the item is rejected.** Numbers/dates in a value must appear in its quote, otherwise it is downgraded to Unclear. Vague words force Unclear. Missing = checklist fields with no verified item. |
 | Questions | `backend/app/questions.py` | Deterministic templates, ranked by risk (deadline, scope, budget first) |
 | Brief | `backend/app/brief.py` | Fields filled only from Confirmed items; deliverables checklist |
+| Language | `backend/app/language.py` | Detects English, Tamil, Hindi, Tanglish or Hinglish from script ranges and marker words (no AI) |
+| Translation | `backend/app/translate.py` | Sends only the questions to Sarvam Translate (`mayura:v1`); quoted client words are swapped for placeholders and put back; refuses unchanged or wrong-script output |
 | Comparison | `backend/app/compare.py` | Ordinary "write a brief" call, then a word/number-overlap check of each statement against the request (heuristic, labelled as such) |
-| API + site | `backend/app/main.py`, `backend/app/static/` | FastAPI serves `/api/review`, `/api/compare`, the landing page (`/`) and the app (`/app`) |
+| API + site | `backend/app/main.py`, `backend/app/static/` | FastAPI serves `/api/review`, `/api/compare`, `/api/translate`, the landing page (`/`) and the app (`/app`) |
 
 ### Reliability: it never breaks
 Sarvam → retry → Groq backup (`openai/gpt-oss-120b`) → **rule-only mode** (vague words, explicit dates and missing decisions, with a clear notice). Errors 402/429/503 and timeouts are all handled.
@@ -208,24 +274,35 @@ Alternative: Render, using `render.yaml` (New → Blueprint).
 - Accessibility: labels use text + icons (not colour alone), keyboard-focusable highlights, responsive layout.
 
 ## Known limitations
-- Text only (no voice notes or images).
-- Labels can occasionally be wrong; every item shows its source quote so the user can check.
-- Vague wording is caught by a fixed word list, so new phrasings are often missed (vague-term recall 0.17 on our 6 held-out requests).
+- **AI answers vary between runs.** The same request can give slightly different labels on two runs; our accuracy numbers come from single runs. Every item shows its source quote so the user can check it.
+- **Held-out Unclear and vague-term recall are low** (0.29 and 0.17 on 6 held-out requests). Vague wording is caught by a fixed word list, so new phrasings such as "trustworthy" or "calm" are often missed.
+- **The plain-AI comparison is a heuristic.** It checks word and number overlap, so it can mark a reworded but correct statement as "Not in the request". BriefReady's own brief uses exact quote verification.
+- **Translation quality varies.** Translations are labelled as AI output to review before sending; if a line can't be translated safely it stays in English.
+- **Text only.** No voice notes, images or files.
 - Rule-only mode cannot confirm features; it flags vague words, explicit dates and missing decisions.
+- The test sets are small and written by our team.
+
+## Roadmap
+1. **Wider vague-word coverage:** let the AI propose vague phrases too, and keep code in charge by accepting only ones whose quote is in the request; measure on the held-out set.
+2. **Independent evaluation:** a test set written and labelled by people outside the team, with several runs per request to measure run-to-run variation.
+3. **Voice notes:** accept a recorded voice note and transcribe it with Sarvam's speech-to-text before the review, since many clients send voice notes in Tamil or Hindi.
+4. **A better comparison check:** match each plain-AI statement to the request at the phrase level instead of word overlap.
+5. **Quote from the brief:** turn Confirmed fields into a draft quote or proposal, with unanswered items listed as exclusions.
 
 ## Disclosures
 - **AI assistance:** significant parts of the code were drafted with an AI coding assistant (Claude) during the build window and reviewed, tested and adapted by the team.
-- **Demo video:** automated screen recording of the live product (Playwright), with captions. Script: `demo/record_demo.py`.
+- **Round 3:** Claude Code was used to write and test code in Round 3 (evaluation, rule fixes, translation, robustness fixes, tests and documentation). The team reviewed the changes, approved the labels and ran the real-AI evaluations.
+- **Demo video:** automated screen recording of the live product (Playwright), with captions.
 
 ## Team contributions
 
 Team **Zero Downtime**, SRM Institute of Science and Technology, Kattankulathur.
 
-| Member | Round 1: The Plan | Round 2: The Build |
-|---|---|---|
-| **Deepshika K** (team lead) | Solution design, technical plan, pipeline diagram and wireframes, responsible-design section, final plan document | Architecture, quote verifier and FastAPI backend integration, landing page, GitHub and Vercel deployment, team coordination |
-| **Lacsita K A** | Survey design, distribution and analysis (problem evidence) | User testing (collecting tester feedback), test set and evaluation, documentation |
-| **V Jeevabharathi** | Baseline experiment: 24 chatbot runs, counting and analysis | Sarvam API integration and prompt testing, fallback-chain testing |
-| **S Kaviya** | Target users and setting, review of experiment counts | Frontend testing and UI review (review screen, brief editor, copy and export) |
+| Member | Round 1: The Plan | Round 2: The Build | Round 3 |
+|---|---|---|---|
+| **Deepshika K** (team lead) | Solution design, technical plan, pipeline diagram and wireframes, responsible-design section, final plan document | Architecture, quote verifier and FastAPI backend integration, landing page, GitHub and Vercel deployment, team coordination | (fill in) |
+| **Lacsita K A** | Survey design, distribution and analysis (problem evidence) | User testing (collecting tester feedback), test set and evaluation, documentation | (fill in) |
+| **V Jeevabharathi** | Baseline experiment: 24 chatbot runs, counting and analysis | Sarvam API integration and prompt testing, fallback-chain testing | (fill in) |
+| **S Kaviya** | Target users and setting, review of experiment counts | Frontend testing and UI review (review screen, brief editor, copy and export) | (fill in) |
 
 **How we worked:** the team built together on one laptop, taking turns at the keyboard. Significant parts of the code were drafted with an AI coding assistant (Claude) and then reviewed, tested, run and adapted by the team. Every member can walk through the full pipeline.
