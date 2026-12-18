@@ -3,7 +3,7 @@ const DEMO_VIDEO_ID = "";
 
 const box = document.getElementById("video");
 if (DEMO_VIDEO_ID) {
-  box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${DEMO_VIDEO_ID}" title="BriefReady 60-second demo"
+  box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${DEMO_VIDEO_ID}" title="BriefReady 90-second demo"
     allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
 } else {
   box.innerHTML = `<div class="videoPh"><p><b>Demo video coming soon.</b></p>
