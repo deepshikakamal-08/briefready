@@ -148,3 +148,57 @@ Written by `eval/run_eval.py`; each run is appended. Scoring rules are explained
 - Project type correct: 6/6
 - AI suggestions rejected by the verifier (quote not in the request): 1
 
+## After AI vague detection: 2026-12-18, AI mode
+
+- Model: Sarvam sarvam-105b
+- Test set: `eval/testset.json`, 12 team-written requests, 12 hand-labelled by the team
+
+| Request | Project type | Confirmed | Unclear | Missing | Vague terms found | AI suggestions rejected |
+|---|---|---|---|---|---|---|
+| R1 | website | P 1/1, R 1/1 | P 2/2, R 2/2 | P 6/6, R 6/6 | 3/3 | 0 |
+| R2 | design | P 1/1, R 1/1 | P -, R 0/1 | P 7/8, R 7/7 | 3/3 | 0 |
+| R3 | app | P -, R - | P 2/3, R 2/2 | P 6/6, R 6/7 | 2/2 | 0 |
+| R4 | social | P -, R 0/1 | P 2/4, R 2/2 | P 5/5, R 5/6 | 4/4 | 0 |
+| R5 | video | P 2/2, R 2/3 | P 1/2, R 1/1 | P 4/5, R 4/5 | 3/3 | 0 |
+| R6 | dashboard | P 1/1, R 1/2 | P 0/3, R 0/1 | P 4/5, R 4/6 | 2/2 | 0 |
+| N1 | website | P 3/3, R 3/4 | P 1/2, R 1/1 | P 4/4, R 4/4 | 1/1 | 1 |
+| N2 | video | P 2/2, R 2/3 | P 1/1, R 1/2 | P 4/6, R 4/4 | 2/2 | 0 |
+| N3 | app | P 2/2, R 2/4 | P 2/2, R 2/2 | P 3/5, R 3/3 | 2/2 | 0 |
+| N4 | design | P 2/2, R 2/3 | P 1/1, R 1/1 | P 5/6, R 5/5 | 1/1 | 0 |
+| N5 | writing | P 5/6, R 5/5 | P -, R 0/1 | P 2/2, R 2/2 | 0/1 | 0 |
+| N6 | dashboard | P 6/6, R 6/7 | P -, R - | P 2/3, R 2/2 | - | 0 |
+
+| Overall (micro-average) | Precision | Recall |
+|---|---|---|
+| Confirmed fields | 0.96 (25/26) | 0.74 (25/34) |
+| Unclear fields | 0.60 (12/20) | 0.75 (12/16) |
+| Missing fields | 0.85 (52/61) | 0.91 (52/57) |
+| Vague-term recall | | 0.96 (23/24) |
+
+- Project type correct: 12/12
+- AI suggestions rejected by the verifier (quote not in the request): 1
+
+## Held-out, after AI vague detection: 2026-12-18, AI mode
+
+- Model: Sarvam sarvam-105b
+- Test set: `eval/heldout.json`, 6 team-written requests, 6 hand-labelled by the team
+
+| Request | Project type | Confirmed | Unclear | Missing | Vague terms found | AI suggestions rejected |
+|---|---|---|---|---|---|---|
+| H1 | social | P 4/5, R 4/4 | P -, R 0/1 | P 4/4, R 4/4 | 0/1 | 0 |
+| H2 | app | P 2/3, R 2/3 | P -, R 0/1 | P 5/6, R 5/5 | - | 0 |
+| H3 | video | P 2/2, R 2/4 | P 0/1, R 0/2 | P 3/6, R 3/3 | 1/1 | 1 |
+| H4 | website | P 3/3, R 3/4 | P 1/1, R 1/1 | P 4/5, R 4/4 | 2/2 | 0 |
+| H5 | design | P 3/3, R 3/4 | P -, R 0/1 | P 4/6, R 4/4 | 0/1 | 0 |
+| H6 | writing | P 3/3, R 3/3 | P 1/1, R 1/1 | P 4/4, R 4/4 | 1/1 | 0 |
+
+| Overall (micro-average) | Precision | Recall |
+|---|---|---|
+| Confirmed fields | 0.89 (17/19) | 0.77 (17/22) |
+| Unclear fields | 0.67 (2/3) | 0.29 (2/7) |
+| Missing fields | 0.77 (24/31) | 1.00 (24/24) |
+| Vague-term recall | | 0.67 (4/6) |
+
+- Project type correct: 6/6
+- AI suggestions rejected by the verifier (quote not in the request): 1
+
