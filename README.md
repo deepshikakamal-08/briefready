@@ -292,7 +292,6 @@ Alternative: Render, using `render.yaml` (New → Blueprint).
 ## Disclosures
 - **AI assistance:** significant parts of the code were drafted with an AI coding assistant (Claude) during the build window and reviewed, tested and adapted by the team.
 - **Round 3:** Claude Code was used to write and test code in Round 3 (evaluation, rule fixes, translation, robustness fixes, tests and documentation). The team reviewed the changes, approved the labels and ran the real-AI evaluations.
-- **Demo video:** automated screen recording of the live product (Playwright), with captions.
 
 ## Team contributions
 
@@ -300,9 +299,9 @@ Team **Zero Downtime**, SRM Institute of Science and Technology, Kattankulathur.
 
 | Member | Round 1: The Plan | Round 2: The Build | Round 3 |
 |---|---|---|---|
-| **Deepshika K** (team lead) | Solution design, technical plan, pipeline diagram and wireframes, responsible-design section, final plan document | Architecture, quote verifier and FastAPI backend integration, landing page, GitHub and Vercel deployment, team coordination | (fill in) |
-| **Lacsita K A** | Survey design, distribution and analysis (problem evidence) | User testing (collecting tester feedback), test set and evaluation, documentation | (fill in) |
-| **V Jeevabharathi** | Baseline experiment: 24 chatbot runs, counting and analysis | Sarvam API integration and prompt testing, fallback-chain testing | (fill in) |
-| **S Kaviya** | Target users and setting, review of experiment counts | Frontend testing and UI review (review screen, brief editor, copy and export) | (fill in) |
+| **Deepshika K** (team lead) | Solution design, technical plan, pipeline diagram and wireframes, responsible-design section, final plan document | Architecture, quote verifier and FastAPI backend integration, landing page, GitHub and Vercel deployment, team coordination | Led Round 3: directed and reviewed all fixes, final testing, deployment and submission |
+| **Lacsita K A** | Survey design, distribution and analysis (problem evidence) | User testing (collecting tester feedback), test set and evaluation, documentation | Reviewed evaluation labels and accuracy results |
+| **V Jeevabharathi** | Baseline experiment: 24 chatbot runs, counting and analysis | Sarvam API integration and prompt testing, fallback-chain testing | Tested translations in Tamil and Hindi |
+| **S Kaviya** | Target users and setting, review of experiment counts | Frontend testing and UI review (review screen, brief editor, copy and export) | Mobile and usability testing |
 
 **How we worked:** the team built together on one laptop, taking turns at the keyboard. Significant parts of the code were drafted with an AI coding assistant (Claude) and then reviewed, tested, run and adapted by the team. Every member can walk through the full pipeline.
