@@ -181,8 +181,9 @@ Alternative: Render, using `render.yaml` (New → Blueprint).
 - Vague wording is caught by a fixed word list, so new phrasings are often missed (vague-term recall 0.17 on our 6 held-out requests).
 - Rule-only mode cannot confirm features; it flags vague words, explicit dates and missing decisions.
 
-## AI assistance disclosure
-Significant parts of the code were drafted with an AI coding assistant (Claude) during the build window and reviewed, tested and adapted by the team.
+## Disclosures
+- **AI assistance:** significant parts of the code were drafted with an AI coding assistant (Claude) during the build window and reviewed, tested and adapted by the team.
+- **Demo video:** automated screen recording of the live product (Playwright), with captions. Script: `demo/record_demo.py`.
 
 ## Team contributions
 
