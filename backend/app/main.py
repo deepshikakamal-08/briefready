@@ -2,8 +2,9 @@
 import logging
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -26,6 +27,14 @@ log = logging.getLogger("briefready")
 STATIC = Path(__file__).parent / "static"
 app = FastAPI(title="BriefReady", docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+BAD_INPUT = "The request was too long or not in the expected format. Please paste one request of at most 5000 characters."
+
+
+@app.exception_handler(RequestValidationError)
+async def friendly_validation_error(_request: Request, _exc: RequestValidationError):
+    """Pydantic's default 422 body is a list of technical errors; the page needs one plain sentence."""
+    return JSONResponse(status_code=422, content={"detail": BAD_INPUT})
 
 
 class ReviewIn(BaseModel):

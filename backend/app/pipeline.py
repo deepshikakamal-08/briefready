@@ -15,8 +15,18 @@ MIN_CHARS = 10
 REPLY_SEPARATOR = "\n\n--- Client's reply ---\n"
 
 
+MIN_WORDS = 3
+NOT_A_REQUEST = ("This doesn't look like a client request yet. Please paste at least one sentence "
+                 "from the client describing the work.")
+
+
 class InputError(ValueError):
     pass
+
+
+def word_count(text: str) -> int:
+    """Words that contain at least one letter (any script). Emojis, numbers and symbols alone don't count."""
+    return sum(any(c.isalpha() for c in tok) for tok in text.split())
 
 
 def rule_only_items(text: str) -> list[dict]:
@@ -42,6 +52,8 @@ def review(text: str, project_type: str | None = None,
         raise InputError("Please paste a client request (at least a few words).")
     if len(text) > MAX_CHARS:
         raise InputError(f"Please paste one request of at most {MAX_CHARS} characters.")
+    if word_count(text) < MIN_WORDS:
+        raise InputError(NOT_A_REQUEST)
     if reply is not None and reply.strip():
         if len(reply) > MAX_CHARS:
             raise InputError(f"Please paste a client reply of at most {MAX_CHARS} characters.")
