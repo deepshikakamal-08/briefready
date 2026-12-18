@@ -29,6 +29,8 @@ b.c{color:#15803d}b.u{color:#b45309}b.m{color:#b91c1c}
 .problem{background:#fff;border-radius:16px}
 .stats3,.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 @media (max-width:900px){.stats3,.grid3{grid-template-columns:1fr}}
+.grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;max-width:900px;margin:0 auto}
+@media (max-width:700px){.grid2{grid-template-columns:1fr}}
 .stats3 div{background:var(--bg);border-radius:12px;padding:18px;text-align:center}
 .stats3 b{display:block;font-size:2rem;color:#b91c1c}.stats3 span{color:#334155}
 .steps{max-width:760px;margin:0 auto 14px;font-size:1.05rem}.steps li{margin:10px 0}
