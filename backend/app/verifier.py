@@ -7,6 +7,8 @@ Rules
    Otherwise it is downgraded to Unclear (the model added detail).
 3. If a quote overlaps a vague term found by the rule layer, it is Unclear.
 4. Vague terms not covered by any item become Unclear items themselves.
+   Vague terms come from the rule layer and, optionally, from the AI: an AI vague
+   phrase is kept only if it is found in the request (see verify_vague_phrases).
 5. Missing = checklist fields with no verified item. Computed here, not by AI.
 """
 import re
@@ -86,6 +88,33 @@ def _datewords(s: str) -> set[str]:
     return {w.lower() for w in _DATEWORD_RE.findall(s)}
 
 
+AI_VAGUE_KIND = {"style": "style", "time": "time", "money": "budget", "comparison": "scope", "scope": "scope"}
+MAX_VAGUE_WORDS = 6  # a whole sentence is not a vague phrase; it would turn clear facts in it Unclear
+
+
+def verify_vague_phrases(text: str, phrases, rule_vague: list[dict]) -> list[dict]:
+    """Merge AI-proposed vague phrases into the rule-found vague terms.
+
+    A phrase is kept only if its quote is found in the request (same logic as item quotes),
+    and only if it doesn't overlap a term that is already flagged (no duplicates).
+    """
+    merged = list(rule_vague)
+    for p in phrases if isinstance(phrases, list) else []:
+        phrase = str(p.get("phrase", "") if isinstance(p, dict) else p).strip()
+        kind = str(p.get("kind", "")).strip().lower() if isinstance(p, dict) else ""
+        if not phrase or len(phrase.split()) > MAX_VAGUE_WORDS:
+            continue
+        loc = locate_quote(text, phrase)
+        if loc is None:
+            continue  # invented: not in the request
+        start, end, _ = loc
+        if any(not (end <= v["start"] or start >= v["end"]) for v in merged):
+            continue  # already flagged
+        merged.append({"term": text[start:end], "category": AI_VAGUE_KIND.get(kind, "quality"),
+                       "start": start, "end": end, "source": "ai"})
+    return sorted(merged, key=lambda v: v["start"])
+
+
 def verify(text: str, ptype: str, raw_items: list[dict], vague: list[dict]) -> dict:
     fields = fields_for(ptype)
     allowed = set(fields) | set(GENERIC_EXTRA_FIELDS)
@@ -144,7 +173,8 @@ def verify(text: str, ptype: str, raw_items: list[dict], vague: list[dict]) -> d
         items.append({
             "field": f, "value": f'"{v["term"]}" is vague', "status": "unclear", "quote": v["term"],
             "start": v["start"], "end": v["end"], "match": 100, "vague_terms": [v["term"]],
-            "note": "flagged by the vague-word rules",
+            "note": "flagged as vague by the AI; the phrase is in the request" if v.get("source") == "ai"
+                    else "flagged by the vague-word rules",
         })
 
     items.sort(key=lambda it: it["start"])

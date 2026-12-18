@@ -99,8 +99,8 @@ AI runs: Sarvam `sarvam-105b`, temperature 0, one run each (17 Dec 2026; held-ou
 
 ## Testing notes
 
-**Unit tests** (`backend/tests`, 58 tests, no API key or network: a fake model stands in for the AI). Run with `python -m pytest -q` from `backend`.
-- `test_pipeline.py`: the verifier (invented quotes rejected, vague quotes forced to Unclear, a quote only fills a field it mentions), rule fixes 1 to 4, prompt injection, masking, the fallback chain, the reply loop, questions, translation (request format, placeholders, refusal checks, retries, errors) and the comparison (including the empty-answer retry).
+**Unit tests** (`backend/tests`, 63 tests, no API key or network: a fake model stands in for the AI). Run with `python -m pytest -q` from `backend`.
+- `test_pipeline.py`: the verifier (invented quotes rejected, vague quotes forced to Unclear, a quote only fills a field it mentions), rule fixes 1 to 4, AI-proposed vague phrases (invented ones dropped, real ones Unclear, no duplicates with the rules), prompt injection, masking, the fallback chain, the reply loop, questions, translation (request format, placeholders, refusal checks, retries, errors) and the comparison (including the empty-answer retry).
 - `test_robustness.py`: empty, spaces only, only emojis, only numbers, one word, exactly 5,000 vs 5,001 characters, HTML and script tags, a pasted email signature with links, an empty reply, AI failure and an oversized request body.
 - `test_eval.py`: the scoring functions used by the evaluation.
 
@@ -179,7 +179,7 @@ Paste → Guard & mask → Rule layer (vague words, dates) → Project-type chec
 | Rules | `backend/app/rules.py` | Vague-term list (EN, Tanglish, Hinglish, Tamil and Hindi script), explicit-date detection, prompt-injection patterns |
 | Checklists | `backend/app/checklists.py` | Required fields per project type (website, app, design, video, social, writing, dashboard, general) with dispute-risk weights |
 | Extraction | `backend/app/llm.py` | Sarvam API (`sarvam-105b`, JSON-schema output, temperature 0); one retry; optional OpenAI-compatible backup |
-| **Verifier** | `backend/app/verifier.py` | **Quote must exist in the request (exact or fuzzy ≥ 90) or the item is rejected.** Numbers/dates in a value must appear in its quote, otherwise it is downgraded to Unclear. Vague words force Unclear. Missing = checklist fields with no verified item. |
+| **Verifier** | `backend/app/verifier.py` | **Quote must exist in the request (exact or fuzzy ≥ 90) or the item is rejected.** Numbers/dates in a value must appear in its quote, otherwise it is downgraded to Unclear. Vague words force Unclear: they come from the rule list and from the AI, and an AI vague phrase is kept only if it is found in the request. Missing = checklist fields with no verified item. |
 | Questions | `backend/app/questions.py` | Deterministic templates, ranked by risk (deadline, scope, budget first) |
 | Brief | `backend/app/brief.py` | Fields filled only from Confirmed items; deliverables checklist |
 | Language | `backend/app/language.py` | Detects English, Tamil, Hindi, Tanglish or Hinglish from script ranges and marker words (no AI) |
