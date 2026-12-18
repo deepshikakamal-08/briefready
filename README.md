@@ -132,25 +132,57 @@ Sarvam → retry → Groq backup (`openai/gpt-oss-120b`) → **rule-only mode** 
 
 ## Run locally
 
-```bash
-cd backend
-python -m venv venv
-# Windows: venv\Scripts\activate   |   macOS/Linux: source venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env        # then put your SARVAM_API_KEY in .env
-uvicorn app.main:app --reload
-```
-Open http://127.0.0.1:8000
+**You need:** Python 3.12 (tested with 3.12.10), Git, and a Sarvam API key from https://dashboard.sarvam.ai for the AI features. Without a key the app still runs, in rule-only mode, and the tests need no key at all.
 
-Tests (no API key needed, they use a fake model):
-```bash
-cd backend && python -m pytest -q
+### Windows (PowerShell)
+```powershell
+git clone https://github.com/deepshikakamal-08/briefready.git
+cd briefready
+py -3.12 -m venv venv
+venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+copy backend\.env.example backend\.env
+notepad backend\.env
+cd backend
+..\venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
-Evaluation on the test set:
+
+### macOS / Linux
 ```bash
-python eval/run_eval.py          # with the real model
-python eval/run_eval.py --rules  # rule-only mode
+git clone https://github.com/deepshikakamal-08/briefready.git
+cd briefready
+python3.12 -m venv venv
+venv/bin/python -m pip install -r backend/requirements.txt
+cp backend/.env.example backend/.env
+nano backend/.env
+cd backend
+../venv/bin/python -m uvicorn app.main:app --reload
 ```
+
+In `backend/.env`, replace the placeholder after `SARVAM_API_KEY=` with your key (one `NAME=value` per line, no spaces around `=`, no quotes needed). Then open http://127.0.0.1:8000 for the landing page, or http://127.0.0.1:8000/app for the tool. The same key is used for extraction and for translation. `backend/.env` is listed in `.gitignore`: never commit it.
+
+### Tests
+No API key or network needed; they use a fake model. Run them from `backend`:
+```powershell
+cd backend
+..\venv\Scripts\python.exe -m pytest -q
+```
+On macOS / Linux: `cd backend && ../venv/bin/python -m pytest -q`.
+
+### Evaluation
+Run from the repository root (it reads `backend/.env` itself). Each run is appended to `eval/results.md`.
+```powershell
+venv\Scripts\python.exe eval\run_eval.py --rules                  # rule-only mode, no API calls
+venv\Scripts\python.exe eval\run_eval.py                          # real AI, 12 test requests
+venv\Scripts\python.exe eval\run_eval.py --set heldout --label "Held-out"   # the 6 held-out requests
+```
+On macOS / Linux use `venv/bin/python eval/run_eval.py` with the same options.
+
+### Troubleshooting
+- **`python-dotenv could not parse statement starting at line N`**: line N of `backend/.env` is not a plain `NAME=value` line. Common causes: a key pasted on its own line, spaces around `=`, curly quotes, or a stray word. Comments must start with `#`. The app ignores that line, so the key on it is not loaded.
+- **`running scripts is disabled on this system`** (PowerShell, when running `venv\Scripts\activate`): you don't need to activate the venv. Call `venv\Scripts\python.exe` directly as shown above. If you prefer to activate, allow scripts for your user only: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+- **Running from the wrong folder**: `Could not open requirements file`, `No module named 'app'` or `file or directory not found: tests` mean the command ran in the wrong folder. Install and the eval run from the repository root (`briefready`); the server and the tests run from `briefready/backend`.
+- **"Limited mode" notice in the app**: the AI could not be reached (no key in `backend/.env`, a wrong key, or no internet). Check the key, then restart the server.
+- **Port 8000 already in use**: add `--port 8001` to the uvicorn command and open that port instead.
 
 ## Deploy (Vercel)
 1. Import the repo at vercel.com/new and set **Root Directory = `backend`** (FastAPI is detected; `backend/pyproject.toml` sets the entrypoint `app.main:app`).
